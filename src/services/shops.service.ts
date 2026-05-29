@@ -1,0 +1,137 @@
+import { supabase } from '../lib/supabase';
+import {
+  Shop, Product, Order, OrderItem, OrderStatus,
+  ShopRow, ProductRow, OrderRow, CartItem,
+  mapShop, mapProduct,
+} from '../types/database.types';
+
+function mapOrder(row: OrderRow, items?: OrderItem[]): Order {
+  return {
+    id: row.id,
+    customerId: row.customer_id,
+    shopId: row.shop_id,
+    driverId: row.driver_id ?? undefined,
+    status: row.status,
+    total: row.total,
+    deliveryFee: row.delivery_fee,
+    deliveryAddress: row.delivery_address,
+    paymentMethod: row.payment_method,
+    notes: row.notes ?? undefined,
+    penalties: row.penalties,
+    createdAt: row.created_at,
+    completedAt: row.completed_at ?? undefined,
+    items,
+  };
+}
+
+export async function getShops() {
+  const { data, error } = await supabase
+    .from('shops')
+    .select('*')
+    .neq('status', 'suspended')
+    .order('rating', { ascending: false });
+  if (error) return { error: error.message, shops: [] };
+  return { error: null, shops: (data as ShopRow[]).map(mapShop) };
+}
+
+export async function getShopById(id: string) {
+  const { data: shop, error: shopError } = await supabase
+    .from('shops')
+    .select('*')
+    .eq('id', id)
+    .single();
+  if (shopError) return { error: shopError.message, shop: null };
+
+  const { data: products } = await supabase
+    .from('products')
+    .select('*')
+    .eq('shop_id', id)
+    .eq('available', true)
+    .order('category');
+
+  const s = mapShop(shop as ShopRow);
+  s.products = (products as ProductRow[] ?? []).map(mapProduct);
+  return { error: null, shop: s };
+}
+
+export async function getProductsByShop(shopId: string) {
+  const { data, error } = await supabase
+    .from('products')
+    .select('*')
+    .eq('shop_id', shopId)
+    .eq('available', true);
+  if (error) return { error: error.message, products: [] };
+  return { error: null, products: (data as ProductRow[]).map(mapProduct) };
+}
+
+export async function createOrder(payload: {
+  customerId: string;
+  shopId: string;
+  cartItems: CartItem[];
+  deliveryAddress: string;
+  paymentMethod: 'wallet' | 'cash';
+  notes?: string;
+}) {
+  const deliveryFee = 500;
+  const subtotal = payload.cartItems.reduce((s, i) => s + i.price * i.quantity, 0);
+  const discount = subtotal > 10000 ? subtotal * 0.05 : 0;
+  const total = subtotal - discount + deliveryFee;
+
+  const { data: order, error: orderError } = await supabase
+    .from('orders')
+    .insert({
+      customer_id: payload.customerId,
+      shop_id: payload.shopId,
+      total,
+      delivery_fee: deliveryFee,
+      delivery_address: payload.deliveryAddress,
+      payment_method: payload.paymentMethod,
+      notes: payload.notes ?? null,
+    })
+    .select()
+    .single();
+
+  if (orderError) return { error: orderError.message, order: null };
+
+  const items = payload.cartItems.map((item) => ({
+    order_id: order.id,
+    product_id: item.productId,
+    shop_id: item.shopId,
+    name: item.name,
+    price: item.price,
+    quantity: item.quantity,
+  }));
+
+  const { error: itemsError } = await supabase.from('order_items').insert(items);
+  if (itemsError) return { error: itemsError.message, order: null };
+
+  return { error: null, order: mapOrder(order as OrderRow) };
+}
+
+export async function getCustomerOrders(customerId: string) {
+  const { data, error } = await supabase
+    .from('orders')
+    .select('*, order_items(*)')
+    .eq('customer_id', customerId)
+    .order('created_at', { ascending: false });
+  if (error) return { error: error.message, orders: [] };
+  return { error: null, orders: data as Order[] };
+}
+
+export async function updateOrderStatus(orderId: string, status: OrderStatus) {
+  const updates: Record<string, unknown> = { status };
+  if (status === 'completed') updates.completed_at = new Date().toISOString();
+  const { error } = await supabase.from('orders').update(updates).eq('id', orderId);
+  return { error: error?.message ?? null };
+}
+
+export function subscribeToOrder(orderId: string, onUpdate: (order: Order) => void) {
+  return supabase
+    .channel(`order:${orderId}`)
+    .on(
+      'postgres_changes',
+      { event: 'UPDATE', schema: 'public', table: 'orders', filter: `id=eq.${orderId}` },
+      (payload) => onUpdate(mapOrder(payload.new as OrderRow))
+    )
+    .subscribe();
+}

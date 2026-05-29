@@ -1,0 +1,4 @@
+@import '../../styles/tokens.css';
+
+/* EarningsStrip uses .earnings-bar classes defined in Driver.css.
+   This file is kept for any component-specific overrides. */

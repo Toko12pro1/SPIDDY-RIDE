@@ -1,91 +1,77 @@
-import React from 'react'
-import { usePath, Link, navigate } from './router'
-import Login from './pages/Login'
-import Customer from './pages/Customer'
-import Driver from './pages/Driver'
-import Admin from './pages/Admin'
-import ShopsHome from './pages/shops/ShopsHome'
-import ShopDetail from './pages/shops/ShopDetail'
-import ShopsCart from './pages/shops/ShopsCart'
-import { ShopsProvider } from './pages/shops/ShopsContext'
+import React, { useEffect } from 'react'
+import { usePath, navigate } from './router'
+import Login from './pages/Login/Login'
+import Customer from './pages/Customer/Customer'
+import Driver from './pages/Driver/Driver'
+import Admin from './pages/Admin/Admin'
+import ShopsHome from './pages/Shops/ShopsHome'
+import ShopDetail from './pages/Shops/ShopDetail'
+import ShopsCart from './pages/Shops/ShopsCart'
+import { ShopsProvider } from './contexts/ShopsContext'
 import { ProfileProvider, useProfile } from './contexts/ProfileContext'
 import { AdminAuthProvider } from './contexts/AdminAuthContext'
 import './App.css'
 
 function AppContent() {
   const path = usePath()
-  const { profile } = useProfile()
+  const { profile, loading } = useProfile()
+
+  // Auto-redirect once profile is loaded
+  useEffect(() => {
+    if (loading) return
+    if (!profile) return
+    const role = profile.role
+    if (path === '/' || path === '/login') {
+      if (role === 'customer') navigate('/customer')
+      else if (role === 'driver') navigate('/driver')
+      else if (role === 'admin') navigate('/admin')
+    }
+  }, [profile, loading, path])
+
+  if (loading) {
+    return (
+      <div className="app-loading">
+        <div className="loading-spinner" />
+      </div>
+    )
+  }
 
   function render() {
-    // Shop routes - only for customers
+    // Shop routes — customer only
     if (path === '/customer/shops') {
-      if (!profile || profile.userType !== 'customer') {
-        return <Login />
-      }
-      return (
-        <ShopsProvider>
-          <ShopsHome />
-        </ShopsProvider>
-      )
+      if (!profile || profile.role !== 'customer') return <Login />
+      return <ShopsProvider><ShopsHome /></ShopsProvider>
     }
-    
     if (path.startsWith('/customer/shops/')) {
-      if (!profile || profile.userType !== 'customer') {
-        return <Login />
-      }
+      if (!profile || profile.role !== 'customer') return <Login />
       const shopId = path.split('/')[3]
-      if (shopId === 'cart') {
-        return (
-          <ShopsProvider>
-            <ShopsCart />
-          </ShopsProvider>
-        )
-      }
-      return (
-        <ShopsProvider>
-          <ShopDetail shopId={shopId} />
-        </ShopsProvider>
-      )
+      if (shopId === 'cart') return <ShopsProvider><ShopsCart /></ShopsProvider>
+      return <ShopsProvider><ShopDetail shopId={shopId} /></ShopsProvider>
     }
 
-    // Main routes
     switch (path) {
       case '/':
       case '/login':
         return <Login />
       case '/customer':
-        if (!profile || profile.userType !== 'customer') {
-          return <Login />
-        }
+        if (!profile || profile.role !== 'customer') return <Login />
         return <Customer />
       case '/driver':
-        if (!profile || profile.userType !== 'driver') {
-          return <Login />
-        }
+        if (!profile || profile.role !== 'driver') return <Login />
         return <Driver />
       case '/admin':
         return <Admin />
       default:
         return (
           <div className="not-found">
-            <h1>404 Not Found</h1>
-            <button onClick={() => navigate('/login')}>Go Home</button>
+            <h1>404 — Page not found</h1>
+            <button type="button" onClick={() => navigate('/login')}>Go Home</button>
           </div>
         )
     }
   }
 
-  return (
-    <div className="app">
-      <nav className="nav">
-        <Link href="/login">Login</Link>
-        {profile?.userType === 'customer' && <Link href="/customer">Customer</Link>}
-        {profile?.userType === 'driver' && <Link href="/driver">Driver</Link>}
-        <Link href="/admin">Admin</Link>
-      </nav>
-      {render()}
-    </div>
-  )
+  return <div className="app">{render()}</div>
 }
 
 export default function App() {

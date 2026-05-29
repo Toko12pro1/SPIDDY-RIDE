@@ -1,0 +1,12 @@
+@import '../../styles/tokens.css';
+
+.active-job-route-text { font-size: var(--text-xs); opacity: 0.85; margin-top: 2px; }
+.span-full { grid-column: 1 / -1; }
+.job-cancelled-text {
+  grid-column: 1 / -1;
+  color: var(--danger);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  text-align: center;
+  padding: var(--space-2) 0;
+}

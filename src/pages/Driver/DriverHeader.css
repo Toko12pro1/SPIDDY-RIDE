@@ -1,0 +1,9 @@
+@import '../../styles/tokens.css';
+
+/* DriverHeader uses .driver-header classes defined in Driver.css.
+   The zone pill is a <select>, so reset its native appearance. */
+.driver-zone-pill {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: var(--space-4);
+}
