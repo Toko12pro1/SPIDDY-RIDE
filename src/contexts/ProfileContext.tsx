@@ -49,24 +49,32 @@ export const ProfileProvider: React.FC<{ children: React.ReactNode }> = ({ child
   }
 
   useEffect(() => {
+    let cancelled = false;
+    const finishLoading = () => { if (!cancelled) setLoading(false); };
+    // Safety net: never block the UI indefinitely if session restore stalls.
+    const safety = setTimeout(finishLoading, 4000);
+
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (session?.user) {
-        loadProfile(session.user.id).finally(() => setLoading(false));
+        loadProfile(session.user.id).finally(() => { clearTimeout(safety); finishLoading(); });
       } else {
-        setLoading(false);
+        clearTimeout(safety);
+        finishLoading();
       }
-    });
+    }).catch(() => { clearTimeout(safety); finishLoading(); });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      // Defer Supabase calls out of the auth callback — calling them synchronously
+      // here holds the auth lock and deadlocks getSession() (blank screen on reload).
       if (session?.user) {
-        loadProfile(session.user.id);
+        setTimeout(() => { if (!cancelled) loadProfile(session.user.id); }, 0);
       } else {
         setProfile(null);
         setDriverRecord(null);
       }
     });
 
-    return () => subscription.unsubscribe();
+    return () => { cancelled = true; clearTimeout(safety); subscription.unsubscribe(); };
   }, []);
 
   const logout = async () => {

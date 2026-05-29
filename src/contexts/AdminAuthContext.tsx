@@ -17,34 +17,41 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      if (session?.user) {
-        const { data } = await supabase
-          .from('profiles')
-          .select('*')
-          .eq('id', session.user.id)
-          .eq('role', 'admin')
-          .single();
-        if (data) setAdminProfile(mapProfile(data as ProfileRow));
-      }
-      setLoading(false);
-    });
+    let cancelled = false;
+    const finishLoading = () => { if (!cancelled) setLoading(false); };
+    // Safety net: this provider renders null while loading, so never let a
+    // stalled session restore leave the whole app blank.
+    const safety = setTimeout(finishLoading, 4000);
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
+    async function loadAdmin(userId: string) {
+      const { data } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', userId)
+        .eq('role', 'admin')
+        .maybeSingle();
+      if (!cancelled) setAdminProfile(data ? mapProfile(data as ProfileRow) : null);
+    }
+
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
+      try {
+        if (session?.user) await loadAdmin(session.user.id);
+      } finally {
+        clearTimeout(safety);
+        finishLoading();
+      }
+    }).catch(() => { clearTimeout(safety); finishLoading(); });
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      // Defer Supabase calls out of the auth callback to avoid the auth-lock deadlock.
       if (session?.user) {
-        const { data } = await supabase
-          .from('profiles')
-          .select('*')
-          .eq('id', session.user.id)
-          .eq('role', 'admin')
-          .single();
-        setAdminProfile(data ? mapProfile(data as ProfileRow) : null);
+        setTimeout(() => { if (!cancelled) loadAdmin(session.user.id); }, 0);
       } else {
         setAdminProfile(null);
       }
     });
 
-    return () => subscription.unsubscribe();
+    return () => { cancelled = true; clearTimeout(safety); subscription.unsubscribe(); };
   }, []);
 
   const login = async (email: string, password: string): Promise<{ error: string | null }> => {
@@ -56,7 +63,7 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
       .select('*')
       .eq('id', data.user.id)
       .eq('role', 'admin')
-      .single();
+      .maybeSingle();
 
     if (!profile) {
       await supabase.auth.signOut();

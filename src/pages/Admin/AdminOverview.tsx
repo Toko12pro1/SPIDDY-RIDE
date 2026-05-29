@@ -72,8 +72,8 @@ export default function AdminOverview() {
       </div>
 
       <div className="stats-grid">
-        <StatsCard label="Rides Today"      value={metrics.ridesTotal}   icon="🏍️" color="primary" trend={12} trendLabel="vs yesterday" />
-        <StatsCard label="Orders Today"     value={metrics.ordersTotal}  icon="🛒" color="accent"  trend={8}  trendLabel="vs yesterday" />
+        <StatsCard label="Rides Today"      value={metrics.ridesTotal}   icon="🏍️" color="primary" />
+        <StatsCard label="Orders Today"     value={metrics.ordersTotal}  icon="🛒" color="accent"  />
         <StatsCard label="Drivers Online"   value={metrics.activeDrivers} icon="🟢" color="accent"  />
         <StatsCard label="Active Customers" value={metrics.activeUsers}   icon="👥" color="info"    />
         <StatsCard label="Ride Revenue"     value={fmtCFA(metrics.rideRevenue)}  icon="💰" color="primary" sub="today" />

@@ -10,11 +10,10 @@ import { useProfile } from '../../contexts/ProfileContext';
 import { createRide, updateRideStatus, subscribeToRide, getCustomerRides } from '../../services/rides.service';
 import { getOrCreateSupportConversation, getOrCreateRideConversation } from '../../services/messaging.service';
 import { Ride } from '../../types/database.types';
+import { ZONES } from '../../constants/zones';
 
 type RideMode = 'normal' | 'cheap';
 type NavTab = 'home' | 'rides' | 'shops' | 'wallet' | 'profile';
-
-const ZONES = ['Zone 1 – Douala', 'Zone 2 – Akwa', 'Zone 3 – Bonamoussadi', 'Zone 4 – Deido'];
 const BASE_FARE = 500;
 const FARE_PER_KM = 50;
 

@@ -27,23 +27,6 @@ const ACTION_META: Record<string, { icon: string; color: string; variant: string
   promo_delete:{ icon: '🗑️', color: 'var(--danger-dim)',  variant: 'danger'  },
 };
 
-function buildMockLog(): AuditEntry[] {
-  const entries = [
-    { action: 'approve', target_type: 'driver', target_name: 'John Doe', admin_name: 'Admin', created_at: new Date(Date.now() - 1800000).toISOString() },
-    { action: 'suspend', target_type: 'customer', target_name: 'Alice Mbuh', reason: 'Repeated cancellations', admin_name: 'Admin', created_at: new Date(Date.now() - 3600000).toISOString() },
-    { action: 'fare_update', target_type: 'system', target_name: 'Fare rules', admin_name: 'Admin', created_at: new Date(Date.now() - 7200000).toISOString() },
-    { action: 'promo_add', target_type: 'promotion', target_name: 'Student 15% Off', admin_name: 'Admin', created_at: new Date(Date.now() - 86400000).toISOString() },
-    { action: 'reject', target_type: 'driver', target_name: 'Paul Nkeng', reason: 'Invalid license document', admin_name: 'Admin', created_at: new Date(Date.now() - 172800000).toISOString() },
-  ];
-  return entries.map((e, i) => ({
-    id: String(i),
-    ...e,
-    reason: (e as any).reason,
-    color: ACTION_META[e.action]?.color ?? 'var(--slate-100)',
-    icon: ACTION_META[e.action]?.icon ?? '•',
-  }));
-}
-
 export default function AdminAuditLog() {
   const [entries, setEntries] = useState<AuditEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -57,21 +40,17 @@ export default function AdminAuditLog() {
       .order('created_at', { ascending: false })
       .limit(50)
       .then(({ data }) => {
-        if (data && data.length > 0) {
-          setEntries(data.map((v: any) => ({
-            id: v.id,
-            action: 'suspend',
-            target_type: 'user',
-            target_name: v.profiles?.name ?? 'Unknown',
-            reason: v.reason,
-            admin_name: 'Admin',
-            created_at: v.created_at,
-            color: 'var(--danger-dim)',
-            icon: '🚫',
-          })));
-        } else {
-          setEntries(buildMockLog());
-        }
+        setEntries((data ?? []).map((v: any) => ({
+          id: v.id,
+          action: 'suspend',
+          target_type: 'user',
+          target_name: v.profiles?.name ?? 'Unknown',
+          reason: v.reason,
+          admin_name: 'Admin',
+          created_at: v.created_at,
+          color: 'var(--danger-dim)',
+          icon: '🚫',
+        })));
         setLoading(false);
       });
   }, []);

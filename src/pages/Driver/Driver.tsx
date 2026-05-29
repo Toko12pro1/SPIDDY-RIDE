@@ -20,11 +20,12 @@ import {
 import { getOrCreateRideConversation } from '../../services/messaging.service';
 import { DriverDocuments } from './DriverDocuments';
 import { Ride } from '../../types/database.types';
+import { canonicalZone } from '../../constants/zones';
 
 export default function Driver() {
   const { profile, driverRecord, logout } = useProfile();
   const [online, setOnline] = useState(false);
-  const [currentZone, setCurrentZone] = useState(driverRecord?.currentZone ?? 'Zone 1 - Douala');
+  const [currentZone, setCurrentZone] = useState(canonicalZone(driverRecord?.currentZone));
   const [offers, setOffers] = useState<Offer[]>([]);
   const [activeJob, setActiveJob] = useState<Job | null>(null);
   const [activeCustomerId, setActiveCustomerId] = useState<string | null>(null);

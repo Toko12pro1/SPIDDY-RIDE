@@ -3,6 +3,7 @@ import './DriverHeader.css';
 import { useProfile } from '../../contexts/ProfileContext';
 import { Avatar } from '../../components/ui/Avatar';
 import { Clock } from '../../components/ui/Clock';
+import { ZONES } from '../../constants/zones';
 
 type Props = {
   online: boolean;
@@ -10,8 +11,6 @@ type Props = {
   currentZone: string;
   onZoneChange: (z: string) => void;
 };
-
-const ZONES = ['Zone 1 - Douala', 'Zone 2 - Akwa', 'Zone 3 - Bonamoussadi', 'Zone 4 - Deido'];
 
 export default function DriverHeader({ online, onToggleOnline, currentZone, onZoneChange }: Props) {
   const { profile, driverRecord } = useProfile();
