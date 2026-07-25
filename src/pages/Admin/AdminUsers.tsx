@@ -4,6 +4,7 @@ import {
   suspendProfile, unsuspendProfile,
   approveDriver, rejectDriver,
   suspendShop, unsuspendShop,
+  adjustWallet, getWalletTransactionsFor, getViolations,
 } from '../../services/admin.service';
 import { Profile, DriverRecord, Shop } from '../../types/database.types';
 import { Avatar } from '../../components/ui/Avatar';
@@ -29,6 +30,36 @@ export default function AdminUsers() {
   const [selected, setSelected] = useState<{ type: Tab; id: string } | null>(null);
   const [reason, setReason] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
+
+  const [walletTx, setWalletTx] = useState<any[]>([]);
+  const [violations, setViolations] = useState<any[]>([]);
+  const [adjustAmount, setAdjustAmount] = useState('');
+  const [adjustNote, setAdjustNote] = useState('');
+  const [adjustLoading, setAdjustLoading] = useState(false);
+
+  useEffect(() => {
+    if (!selected) { setWalletTx([]); setViolations([]); return; }
+    getViolations(selected.id).then(({ violations: v }) => setViolations(v));
+    if (selected.type === 'customers') {
+      getWalletTransactionsFor(selected.id).then(({ transactions }) => setWalletTx(transactions));
+    } else {
+      setWalletTx([]);
+    }
+  }, [selected]);
+
+  async function doAdjustWallet(profileId: string, sign: 1 | -1) {
+    const amt = Number(adjustAmount);
+    if (!amt || amt <= 0) { toast('Enter a valid amount.', 'warning'); return; }
+    setAdjustLoading(true);
+    const { error } = await adjustWallet(profileId, amt * sign, adjustNote.trim());
+    setAdjustLoading(false);
+    if (error) { toast(error, 'error'); return; }
+    toast(sign > 0 ? 'Wallet credited.' : 'Wallet debited.', 'success');
+    setAdjustAmount(''); setAdjustNote('');
+    await loadAll();
+    const { transactions } = await getWalletTransactionsFor(profileId);
+    setWalletTx(transactions);
+  }
 
   async function loadAll() {
     setLoading(true);
@@ -116,6 +147,55 @@ export default function AdminUsers() {
             <div className="detail-row"><span className="detail-row-label">Total rides</span><span className="detail-row-val">{c.totalRides}</span></div>
             <div className="detail-row"><span className="detail-row-label">Rating</span><span className="detail-row-val">⭐ {Number(c.rating).toFixed(1)}</span></div>
           </div>
+          <div className="detail-section">
+            <div className="detail-section-title">Wallet</div>
+            <div className="wallet-adjust-form">
+              <input
+                type="number"
+                min="1"
+                className="admin-input"
+                placeholder="Amount (CFA)"
+                value={adjustAmount}
+                onChange={e => setAdjustAmount(e.target.value)}
+              />
+              <input
+                type="text"
+                className="admin-input"
+                placeholder="Note (e.g. MoMo transfer ref)"
+                value={adjustNote}
+                onChange={e => setAdjustNote(e.target.value)}
+              />
+              <div className="wallet-adjust-actions">
+                <button type="button" className="btn btn-accent btn-sm" disabled={adjustLoading} onClick={() => doAdjustWallet(c.id, 1)}>+ Credit</button>
+                <button type="button" className="btn btn-danger btn-sm" disabled={adjustLoading} onClick={() => doAdjustWallet(c.id, -1)}>− Debit</button>
+              </div>
+            </div>
+            {walletTx.length > 0 && (
+              <div className="wallet-tx-list">
+                {walletTx.slice(0, 8).map((t: any) => (
+                  <div key={t.id} className="wallet-tx-row">
+                    <span className="wallet-tx-note">{t.note || t.type}</span>
+                    <span className={t.amount >= 0 ? 'wallet-tx-amount-credit' : 'wallet-tx-amount-debit'}>
+                      {t.amount >= 0 ? '+' : ''}{Number(t.amount).toLocaleString()} CFA
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+          {violations.length > 0 && (
+            <div className="detail-section">
+              <div className="detail-section-title">Violation History</div>
+              {violations.map((v: any) => (
+                <div key={v.id} className="violation-item">
+                  <div>
+                    <div className="violation-reason">[{v.type}] {v.reason}</div>
+                    <div className="violation-date">{new Date(v.created_at).toLocaleDateString('fr-CM')}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
           {c.status !== 'suspended' && (
             <div className="detail-section">
               <div className="detail-section-title">Suspend customer</div>
@@ -148,6 +228,19 @@ export default function AdminUsers() {
             <div className="detail-row"><span className="detail-row-label">Earnings</span><span className="detail-row-val">{d.earningsTotal.toLocaleString()} CFA</span></div>
             <div className="detail-row"><span className="detail-row-label">Rating</span><span className="detail-row-val">⭐ {Number(d.rating).toFixed(1)}</span></div>
           </div>
+          {violations.length > 0 && (
+            <div className="detail-section">
+              <div className="detail-section-title">Violation History</div>
+              {violations.map((v: any) => (
+                <div key={v.id} className="violation-item">
+                  <div>
+                    <div className="violation-reason">[{v.type}] {v.reason}</div>
+                    <div className="violation-date">{new Date(v.created_at).toLocaleDateString('fr-CM')}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
           {(!d.approved || st !== 'suspended') && (
             <div className="detail-section">
               <div className="detail-section-title">{!d.approved ? 'Rejection reason' : 'Suspension reason'}</div>

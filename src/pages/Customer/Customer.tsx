@@ -3,6 +3,7 @@ import { navigate } from '../../router';
 import './Customer.css';
 import MapModal from '../../components/MapModal';
 import QrScanModal from '../../components/QrScanModal';
+import SuspendedGate from '../../components/SuspendedGate';
 import { Avatar } from '../../components/ui/Avatar';
 import { Spinner } from '../../components/ui/Spinner';
 import { Clock } from '../../components/ui/Clock';
@@ -11,6 +12,7 @@ import { useProfile } from '../../contexts/ProfileContext';
 import { createRide, updateRideStatus, subscribeToRide, getCustomerRides } from '../../services/rides.service';
 import {
   getCustomerOrders, subscribeToOrder, getDeliveryProofUrl, confirmOrderDeliveryByQr, updateOrderStatus,
+  getWalletTransactions, WalletTransaction,
 } from '../../services/shops.service';
 import { getOrCreateSupportConversation, getOrCreateRideConversation } from '../../services/messaging.service';
 import { Ride, Order } from '../../types/database.types';
@@ -57,6 +59,13 @@ function orderStatusLabel(s: string) {
 
 type RidesSubTab = 'rides' | 'orders';
 
+const WALLET_TX_META: Record<string, { label: string; icon: string }> = {
+  topup:            { label: 'Top up',        icon: '➕' },
+  order_payment:    { label: 'Order payment', icon: '🛒' },
+  refund:           { label: 'Refund',        icon: '↩️' },
+  admin_adjustment: { label: 'Adjustment',     icon: '⚙️' },
+};
+
 export default function Customer() {
   const { profile, logout } = useProfile();
   const [tab, setTab] = useState<NavTab>('home');
@@ -74,7 +83,8 @@ export default function Customer() {
   const [requesting, setRequesting] = useState(false);
   const [rideError, setRideError] = useState('');
   const [recentRides, setRecentRides] = useState<Ride[]>([]);
-  const [chat, setChat] = useState<{ id: string; title: string; subtitle?: string } | null>(null);
+  const [chat, setChat] = useState<{ id: string; title: string; subtitle?: string; initialDraft?: string } | null>(null);
+  const [walletTx, setWalletTx] = useState<WalletTransaction[]>([]);
   const channelRef = useRef<ReturnType<typeof subscribeToRide> | null>(null);
 
   // Orders
@@ -119,6 +129,12 @@ export default function Customer() {
     });
     return () => { channelRef.current?.unsubscribe(); orderChannelRef.current?.unsubscribe(); };
   }, [profile]);
+
+  // Lazy-load wallet history the first time the wallet tab is opened
+  useEffect(() => {
+    if (tab !== 'wallet' || !profile) return;
+    getWalletTransactions(profile.id).then(({ transactions }) => setWalletTx(transactions));
+  }, [tab, profile]);
 
   // A moto can't carry luggage or >2 passengers — fall back out of Cheap mode automatically
   useEffect(() => {
@@ -192,6 +208,18 @@ export default function Customer() {
     if (conversation) setChat({ id: conversation.id, title: 'MotoRush Support', subtitle: 'We usually reply within minutes' });
   }
 
+  async function handleTopUpRequest() {
+    if (!profile) return;
+    const { conversation } = await getOrCreateSupportConversation(profile.id);
+    if (!conversation) return;
+    setChat({
+      id: conversation.id,
+      title: 'MotoRush Support',
+      subtitle: 'Wallet top-up',
+      initialDraft: `Hi, I'd like to top up my wallet. My current balance is ${walletDisplay}.`,
+    });
+  }
+
   async function openDriverChat() {
     if (!profile || !activeRide?.driverId) return;
     const { conversation } = await getOrCreateRideConversation(activeRide.id, profile.id, activeRide.driverId);
@@ -206,6 +234,8 @@ export default function Customer() {
   ];
 
   const quickActionColors = ['var(--primary-dim)', 'var(--accent-dim)', 'var(--warning-dim)', 'var(--info-dim)'];
+
+  if (profile?.status === 'suspended') return <SuspendedGate />;
 
   return (
     <div className="customer-app">
@@ -408,8 +438,8 @@ export default function Customer() {
               <div className="wallet-label">Wallet Balance</div>
               <div className="wallet-amount">{walletDisplay}</div>
               <div className="wallet-actions">
-                <button type="button" className="wallet-action-btn">+ Top Up</button>
-                <button type="button" className="wallet-action-btn">History</button>
+                <button type="button" className="wallet-action-btn" onClick={handleTopUpRequest}>+ Top Up</button>
+                <button type="button" className="wallet-action-btn" onClick={() => setTab('wallet')}>History</button>
               </div>
             </div>
 
@@ -485,9 +515,28 @@ export default function Customer() {
               <div className="wallet-label">Wallet Balance</div>
               <div className="wallet-amount">{walletDisplay}</div>
               <div className="wallet-actions">
-                <button type="button" className="wallet-action-btn">+ Top Up with MTN MoMo</button>
+                <button type="button" className="wallet-action-btn" onClick={handleTopUpRequest}>+ Top Up via Support</button>
               </div>
             </div>
+
+            <h2 className="tab-section-title">Transaction History</h2>
+            {walletTx.length === 0 ? (
+              <div className="loading-center">No transactions yet</div>
+            ) : walletTx.map(t => {
+              const meta = WALLET_TX_META[t.type] ?? { label: t.type, icon: '💳' };
+              return (
+                <div key={t.id} className="recent-ride">
+                  <span style={{ fontSize: 20 }}>{meta.icon}</span>
+                  <div className="recent-ride-info">
+                    <div className="recent-ride-route">{t.note || meta.label}</div>
+                    <div className="recent-ride-date">{new Date(t.created_at).toLocaleString('fr-CM')}</div>
+                  </div>
+                  <div className={`recent-ride-fare ${t.amount >= 0 ? 'wallet-tx-credit' : 'wallet-tx-debit'}`}>
+                    {t.amount >= 0 ? '+' : ''}{t.amount.toLocaleString()} CFA
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
 
@@ -653,6 +702,7 @@ export default function Customer() {
           currentUserRole="customer"
           title={chat.title}
           subtitle={chat.subtitle}
+          initialDraft={chat.initialDraft}
           onClose={() => setChat(null)}
         />
       )}

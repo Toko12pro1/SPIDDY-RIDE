@@ -36,6 +36,44 @@ export async function unsuspendProfile(profileId: string) {
 }
 
 // =============================================
+// WALLET
+// =============================================
+export async function adjustWallet(profileId: string, amount: number, note: string) {
+  const { data, error } = await supabase.rpc('wallet_adjust', {
+    p_profile_id: profileId,
+    p_amount: amount,
+    p_type: 'admin_adjustment',
+    p_note: note || null,
+  });
+  if (error) return { error: error.message, balance: null };
+  return { error: null, balance: data as number };
+}
+
+export async function getWalletTransactionsFor(profileId: string) {
+  const { data, error } = await supabase
+    .from('wallet_transactions')
+    .select('*')
+    .eq('profile_id', profileId)
+    .order('created_at', { ascending: false })
+    .limit(50);
+  if (error) return { error: error.message, transactions: [] };
+  return { error: null, transactions: data ?? [] };
+}
+
+// =============================================
+// VIOLATIONS
+// =============================================
+export async function getViolations(profileId: string) {
+  const { data, error } = await supabase
+    .from('violations')
+    .select('*')
+    .eq('profile_id', profileId)
+    .order('created_at', { ascending: false });
+  if (error) return { error: error.message, violations: [] };
+  return { error: null, violations: data ?? [] };
+}
+
+// =============================================
 // DRIVERS
 // =============================================
 export async function getAllDrivers() {

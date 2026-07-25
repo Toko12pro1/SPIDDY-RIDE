@@ -8,6 +8,7 @@ interface ChatModalProps {
   currentUserRole: string;
   title: string;
   subtitle?: string;
+  initialDraft?: string;
   onClose: () => void;
 }
 

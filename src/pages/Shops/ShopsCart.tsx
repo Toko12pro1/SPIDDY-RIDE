@@ -150,6 +150,7 @@ export default function ShopsCart() {
           >
             <span className="payment-icon">💳</span>
             <span>Wallet</span>
+            <span className="payment-option-sub">{(profile?.walletBalance ?? 0).toLocaleString()} CFA</span>
           </button>
           <button
             type="button"

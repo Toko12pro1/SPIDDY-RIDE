@@ -37,6 +37,8 @@
 .payment-option:hover { border-color: var(--primary); }
 .payment-option.selected { border-color: var(--primary); background: var(--primary-dim); color: var(--primary-dark); }
 .payment-icon { font-size: 24px; }
+.payment-option-sub { font-size: var(--text-xs); font-weight: var(--weight-normal); color: var(--text-muted); }
+.payment-option.selected .payment-option-sub { color: var(--primary); }
 
 .checkout-section { position: fixed; bottom: 0; left: 0; right: 0; padding: var(--space-4) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom, 0px)); background: var(--surface); border-top: 1px solid var(--border); box-shadow: 0 -4px 24px rgba(15,23,42,0.08); z-index: var(--z-sticky); }
 .checkout-btn { width: 100%; padding: 1rem; background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%); color: var(--white); border: none; border-radius: var(--radius-xl); font-size: var(--text-base); font-weight: var(--weight-bold); cursor: pointer; box-shadow: var(--shadow-primary); transition: all var(--duration-fast); }

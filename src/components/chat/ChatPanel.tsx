@@ -10,13 +10,14 @@ interface ChatPanelProps {
   currentUserRole: string;
   title: string;
   subtitle?: string;
+  initialDraft?: string;
   onClose?: () => void;
 }
 
-export function ChatPanel({ conversationId, currentUserId, currentUserRole, title, subtitle, onClose }: ChatPanelProps) {
+export function ChatPanel({ conversationId, currentUserId, currentUserRole, title, subtitle, initialDraft, onClose }: ChatPanelProps) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(true);
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState(initialDraft ?? '');
   const [sending, setSending] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const channelRef = useRef<ReturnType<typeof subscribeToMessages> | null>(null);

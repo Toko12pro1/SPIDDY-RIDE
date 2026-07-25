@@ -82,6 +82,24 @@ export async function createOrder(payload: {
   const discount = subtotal > 10000 ? subtotal * 0.05 : 0;
   const total = subtotal - discount + deliveryFee;
 
+  // Wallet orders debit BEFORE the order is created — fail fast with
+  // nothing created if the balance can't cover it, rather than creating
+  // an order and having to roll it back.
+  if (payload.paymentMethod === 'wallet') {
+    const { error: walletError } = await supabase.rpc('wallet_adjust', {
+      p_profile_id: payload.customerId,
+      p_amount: -total,
+      p_type: 'order_payment',
+      p_note: `Order at shop ${payload.shopId}`,
+    });
+    if (walletError) {
+      const msg = walletError.message.includes('insufficient balance')
+        ? 'Insufficient wallet balance for this order.'
+        : walletError.message;
+      return { error: msg, order: null };
+    }
+  }
+
   const { data: order, error: orderError } = await supabase
     .from('orders')
     .insert({
@@ -112,6 +130,28 @@ export async function createOrder(payload: {
 
   return { error: null, order: mapOrder(order as OrderRow) };
 }
+
+export async function getWalletTransactions(profileId: string) {
+  const { data, error } = await supabase
+    .from('wallet_transactions')
+    .select('*')
+    .eq('profile_id', profileId)
+    .order('created_at', { ascending: false })
+    .limit(50);
+  if (error) return { error: error.message, transactions: [] as WalletTransaction[] };
+  return { error: null, transactions: (data ?? []) as WalletTransaction[] };
+}
+
+export type WalletTransaction = {
+  id: string;
+  profile_id: string;
+  type: 'topup' | 'order_payment' | 'refund' | 'admin_adjustment';
+  amount: number;
+  balance_after: number;
+  reference_id: string | null;
+  note: string | null;
+  created_at: string;
+};
 
 export async function getCustomerOrders(customerId: string) {
   const { data, error } = await supabase

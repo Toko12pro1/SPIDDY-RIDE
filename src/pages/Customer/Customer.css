@@ -316,6 +316,8 @@
 .recent-ride-route { font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .recent-ride-date { font-size: var(--text-xs); color: var(--text-muted); margin-top: 2px; }
 .recent-ride-fare { font-size: var(--text-sm); font-weight: var(--weight-semibold); color: var(--text-primary); }
+.wallet-tx-credit { color: var(--accent-dark); }
+.wallet-tx-debit { color: var(--text-secondary); }
 
 /* ── Extra classes ── */
 .topbar-avatar-btn { background: none; border: none; cursor: pointer; padding: 0; }

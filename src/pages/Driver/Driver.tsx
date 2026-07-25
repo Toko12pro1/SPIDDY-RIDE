@@ -6,6 +6,7 @@ import { Offer, Job } from '../../models/driverModel';
 import DriverDashboard from './DriverDashboard';
 import MapModal from '../../components/MapModal';
 import DriverQrModal from '../../components/DriverQrModal';
+import SuspendedGate from '../../components/SuspendedGate';
 import { ChatModal } from '../../components/chat/ChatModal';
 import {
   setOnlineStatus,
@@ -263,6 +264,8 @@ export default function Driver() {
     }
     if (status === 'cancelled') setTimeout(() => { setActiveJob(null); setActiveCustomerId(null); }, 800);
   };
+
+  if (profile?.status === 'suspended') return <SuspendedGate />;
 
   if (!approved) {
     return (

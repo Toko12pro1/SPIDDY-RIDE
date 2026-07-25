@@ -72,7 +72,9 @@
 
 .delivery-code-row { display: flex; gap: var(--space-2); margin-bottom: var(--space-2); }
 .delivery-code-row .input-field {
+  flex: 1; min-width: 0;
   text-align: center; letter-spacing: 0.3em; font-size: var(--text-lg); font-weight: var(--weight-bold);
 }
+.delivery-code-row .btn { flex-shrink: 0; }
 .delivery-code-row .input-field:focus { transform: scale(1.01); }
 .delivery-qr-btn { margin-top: var(--space-3); }
