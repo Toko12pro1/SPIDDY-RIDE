@@ -37,9 +37,20 @@
 .shop-section-title { font-size: var(--text-sm); font-weight: var(--weight-bold); color: var(--text-primary); margin-bottom: var(--space-4); }
 
 /* ── Orders ── */
+@keyframes shop-card-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
 .shop-order-list { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-4); }
-.shop-order-card { padding: var(--space-4); }
-.shop-order-card-muted { opacity: 0.65; }
+.shop-order-card {
+  padding: var(--space-4);
+  border-left: 3px solid var(--primary);
+  transition: transform var(--duration-fast) var(--ease), box-shadow var(--duration-fast) var(--ease);
+  animation: shop-card-in var(--duration-normal) var(--ease-out) both;
+}
+.shop-order-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+.shop-order-card-muted { opacity: 0.65; border-left-color: var(--border); }
+.shop-order-card-muted:hover { transform: none; box-shadow: none; }
 .shop-order-card-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-2); }
 .shop-order-total { font-weight: var(--weight-bold); color: var(--text-primary); }
 .shop-order-customer { font-size: var(--text-sm); color: var(--text-secondary); margin-bottom: var(--space-2); }
@@ -47,7 +58,12 @@
 .shop-order-item { display: flex; justify-content: space-between; font-size: var(--text-sm); color: var(--text-muted); }
 .shop-order-notes { font-size: var(--text-xs); color: var(--warning-dark); background: var(--warning-dim); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); margin-bottom: var(--space-2); }
 .shop-order-address { font-size: var(--text-xs); color: var(--text-muted); margin-bottom: var(--space-3); }
-.shop-order-proof { font-size: var(--text-xs); color: var(--accent-dark); font-weight: var(--weight-semibold); margin-bottom: var(--space-3); }
+.shop-order-proof { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-xs); color: var(--accent-dark); font-weight: var(--weight-semibold); margin-bottom: var(--space-3); }
+.shop-order-proof-badge {
+  width: 20px; height: 20px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--accent); color: var(--white); font-size: 11px; flex-shrink: 0;
+}
 .shop-order-ready-gate { margin-bottom: var(--space-3); }
 .shop-order-photo-btn { display: flex; align-items: center; justify-content: center; cursor: pointer; width: 100%; }
 .shop-order-actions { display: flex; gap: var(--space-2); }

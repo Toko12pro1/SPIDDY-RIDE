@@ -85,6 +85,7 @@ export default function Customer() {
   const [qrScanVisible, setQrScanVisible] = useState(false);
   const [confirmingQr, setConfirmingQr] = useState(false);
   const [qrError, setQrError] = useState('');
+  const [codeCopied, setCodeCopied] = useState(false);
   const orderChannelRef = useRef<ReturnType<typeof subscribeToOrder> | null>(null);
 
   const discount = profile?.discount ?? 0;
@@ -129,6 +130,13 @@ export default function Customer() {
     if (!activeOrder?.pickupPhotoUrl) { setProofUrl(null); return; }
     getDeliveryProofUrl(activeOrder.pickupPhotoUrl).then(({ url }) => setProofUrl(url));
   }, [activeOrder?.pickupPhotoUrl]);
+
+  function copyDeliveryCode(code: string) {
+    navigator.clipboard?.writeText(code).then(() => {
+      setCodeCopied(true);
+      setTimeout(() => setCodeCopied(false), 1500);
+    });
+  }
 
   async function handleScanDriverQr(text: string) {
     setQrScanVisible(false);
@@ -313,11 +321,23 @@ export default function Customer() {
                 )}
 
                 {['assigned', 'in_delivery'].includes(activeOrder.status) && (
-                  <div className="order-delivery-code">
-                    <div className="order-delivery-code-label">Give this code to your driver:</div>
-                    <div className="order-delivery-code-value">{activeOrder.deliveryCode}</div>
-                    <div className="order-delivery-code-hint">If someone else is collecting for you, just share this code with them.</div>
-                  </div>
+                  <button
+                    type="button"
+                    className={`order-delivery-code ${activeOrder.status === 'in_delivery' ? 'is-live' : ''}`}
+                    onClick={() => copyDeliveryCode(activeOrder.deliveryCode)}
+                  >
+                    <div className="order-delivery-code-label">
+                      {activeOrder.status === 'in_delivery' ? '🔔 Your driver is on the way — give this code:' : 'Your delivery code'}
+                    </div>
+                    <div className="order-delivery-code-digits">
+                      {activeOrder.deliveryCode.split('').map((d, i) => (
+                        <span key={i} className="order-delivery-code-digit">{d}</span>
+                      ))}
+                    </div>
+                    <div className="order-delivery-code-hint">
+                      {codeCopied ? '✓ Copied to clipboard' : 'Tap to copy · share it with whoever is collecting'}
+                    </div>
+                  </button>
                 )}
 
                 {activeOrder.status === 'in_delivery' && (

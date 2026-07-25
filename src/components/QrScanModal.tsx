@@ -72,7 +72,13 @@ export default function QrScanModal({ visible, title = 'Scan QR code', onDecode,
         </header>
         <div className="qr-scan-video-wrap">
           <video ref={videoRef} className="qr-scan-video" playsInline muted />
-          <div className="qr-scan-frame" />
+          <div className="qr-scan-frame">
+            <span className="qr-scan-corner qr-scan-corner-tl" />
+            <span className="qr-scan-corner qr-scan-corner-tr" />
+            <span className="qr-scan-corner qr-scan-corner-bl" />
+            <span className="qr-scan-corner qr-scan-corner-br" />
+            <div className="qr-scan-line" />
+          </div>
         </div>
         <canvas ref={canvasRef} hidden />
         {error && <div className="auth-error qr-scan-error">{error}</div>}

@@ -29,8 +29,21 @@ export default function DriverDeliveries({
   const [code, setCode] = useState('');
 
   if (activeOrder) {
+    const pickedUp = activeOrder.status !== 'assigned';
     return (
       <div className="delivery-active card">
+        <div className="delivery-progress">
+          <div className={`delivery-progress-step ${pickedUp ? 'done' : 'current'}`}>
+            <span className="delivery-progress-dot">{pickedUp ? '✓' : '1'}</span>
+            <span className="delivery-progress-label">Pickup</span>
+          </div>
+          <div className={`delivery-progress-line ${pickedUp ? 'done' : ''}`} />
+          <div className={`delivery-progress-step ${pickedUp ? 'current' : ''}`}>
+            <span className="delivery-progress-dot">2</span>
+            <span className="delivery-progress-label">Deliver</span>
+          </div>
+        </div>
+
         <div className="delivery-active-header">
           <span className="badge badge-primary">{activeOrder.shopName}</span>
           <span className="delivery-active-total">{activeOrder.total.toLocaleString()} FCFA</span>
@@ -45,7 +58,10 @@ export default function DriverDeliveries({
         </div>
 
         {activeOrder.readyPhotoUrl && (
-          <div className="delivery-shop-proof">✓ Shop photographed the handoff</div>
+          <div className="delivery-shop-proof">
+            <span className="delivery-photo-confirmed-badge">✓</span>
+            Shop photographed the handoff
+          </div>
         )}
 
         {activeOrder.notes && (
@@ -73,7 +89,10 @@ export default function DriverDeliveries({
               </label>
             ) : (
               <>
-                <div className="delivery-photo-confirmed">✓ Photo captured</div>
+                <div className="delivery-photo-confirmed">
+                  <span className="delivery-photo-confirmed-badge">✓</span>
+                  Photo captured
+                </div>
                 <button type="button" className="btn btn-primary btn-full" disabled={confirmingPickup} onClick={onConfirmPickup}>
                   {confirmingPickup ? <Spinner size="sm" white /> : 'Start Delivery →'}
                 </button>

@@ -248,7 +248,10 @@ export default function ShopOwner() {
                         )}
                         <div className="shop-order-address">📍 {o.deliveryAddress}</div>
                         {o.pickupPhotoUrl && (
-                          <div className="shop-order-proof">✓ Driver confirmed pickup with a photo</div>
+                          <div className="shop-order-proof">
+                            <span className="shop-order-proof-badge">✓</span>
+                            Driver confirmed pickup with a photo
+                          </div>
                         )}
                         {o.status === 'preparing' && (
                           <div className="shop-order-ready-gate">
@@ -265,7 +268,10 @@ export default function ShopOwner() {
                                 />
                               </label>
                             ) : (
-                              <div className="shop-order-proof">✓ Handoff photographed</div>
+                              <div className="shop-order-proof">
+                                <span className="shop-order-proof-badge">✓</span>
+                                Handoff photographed
+                              </div>
                             )}
                           </div>
                         )}
