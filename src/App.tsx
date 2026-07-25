@@ -3,6 +3,7 @@ import { usePath, navigate } from './router'
 import Login from './pages/Login/Login'
 import Customer from './pages/Customer/Customer'
 import Driver from './pages/Driver/Driver'
+import ShopOwner from './pages/ShopOwner/ShopOwner'
 import Admin from './pages/Admin/Admin'
 import ShopsHome from './pages/Shops/ShopsHome'
 import ShopDetail from './pages/Shops/ShopDetail'
@@ -24,6 +25,7 @@ function AppContent() {
     if (path === '/' || path === '/login') {
       if (role === 'customer') navigate('/customer')
       else if (role === 'driver') navigate('/driver')
+      else if (role === 'shop') navigate('/shop-owner')
       else if (role === 'admin') navigate('/admin')
     }
   }, [profile, loading, path])
@@ -59,6 +61,9 @@ function AppContent() {
       case '/driver':
         if (!profile || profile.role !== 'driver') return <Login />
         return <Driver />
+      case '/shop-owner':
+        if (!profile || profile.role !== 'shop') return <Login />
+        return <ShopOwner />
       case '/admin':
         return <Admin />
       default:

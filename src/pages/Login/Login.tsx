@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
 import { navigate } from '../../router';
-import { signIn, signUpCustomer, signUpDriver, resetPassword } from '../../services/auth.service';
+import { signIn, signUpCustomer, signUpDriver, signUpShop, resetPassword } from '../../services/auth.service';
+import { ShopCategory } from '../../types/database.types';
 import { Spinner } from '../../components/ui/Spinner';
 import './Login.css';
 
-type View = 'login' | 'signup-customer' | 'signup-driver' | 'forgot';
+type View = 'login' | 'signup-customer' | 'signup-driver' | 'signup-shop' | 'forgot';
+
+const SHOP_CATEGORIES: ShopCategory[] = ['Groceries', 'Pharmacy', 'Food', 'Stationery', 'Electronics'];
 
 export default function Login() {
   const [view, setView] = useState<View>('login');
@@ -38,6 +41,17 @@ export default function Login() {
   const [forgotEmail, setForgotEmail]   = useState('');
   const [forgotMsg, setForgotMsg]       = useState('');
   const [forgotLoading, setForgotLoading] = useState(false);
+
+  // Shop signup
+  const [shOwnerName, setShOwnerName]   = useState('');
+  const [shShopName, setShShopName]     = useState('');
+  const [shEmail, setShEmail]           = useState('');
+  const [shPhone, setShPhone]           = useState('');
+  const [shPassword, setShPassword]     = useState('');
+  const [shCategory, setShCategory]     = useState<ShopCategory>('Groceries');
+  const [shZone, setShZone]             = useState('Zone 1');
+  const [shError, setShError]           = useState('');
+  const [shLoading, setShLoading]       = useState(false);
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -74,6 +88,19 @@ export default function Login() {
     if (error) { setDrError(error); return; }
     setView('login');
     setLoginEmail(drEmail);
+  }
+
+  async function handleSignUpShop(e: React.FormEvent) {
+    e.preventDefault();
+    setShError('');
+    if (!shOwnerName || !shShopName || !shEmail || !shPassword) { setShError('Owner name, shop name, email and password are required.'); return; }
+    if (shPassword.length < 6) { setShError('Password must be at least 6 characters.'); return; }
+    setShLoading(true);
+    const { error } = await signUpShop({ email: shEmail, password: shPassword, ownerName: shOwnerName, phone: shPhone || undefined, shopName: shShopName, category: shCategory, zone: shZone });
+    setShLoading(false);
+    if (error) { setShError(error); return; }
+    setView('login');
+    setLoginEmail(shEmail);
   }
 
   async function handleForgot(e: React.FormEvent) {
@@ -257,6 +284,66 @@ export default function Login() {
     </div>
   );
 
+  // ── Shop signup ──
+  if (view === 'signup-shop') return (
+    <div className="login-page">
+      {brandPanel}
+      <div className="login-form-panel">
+        <div className="login-form-wrap">
+          <div className="login-mobile-logo">
+            <div className="login-mobile-logo-icon">🏍️</div>
+            <strong style={{ fontSize: 'var(--text-xl)', fontWeight: 900 }}>MotoRush</strong>
+          </div>
+          <h2 className="login-title">List your shop</h2>
+          <p className="login-subtitle">Reach customers across Douala — your shop opens once you're ready</p>
+          <form onSubmit={handleSignUpShop}>
+            <div className="auth-row">
+              <div className="auth-field">
+                <label htmlFor="sh-owner">Your Name</label>
+                <input id="sh-owner" type="text" value={shOwnerName} onChange={e => setShOwnerName(e.target.value)} placeholder="Jane Ekwalla" required className="input-field" />
+              </div>
+              <div className="auth-field">
+                <label htmlFor="sh-phone">Phone</label>
+                <input id="sh-phone" type="tel" value={shPhone} onChange={e => setShPhone(e.target.value)} placeholder="+237 6XX XXX" className="input-field" />
+              </div>
+            </div>
+            <div className="auth-field">
+              <label htmlFor="sh-shop-name">Shop Name</label>
+              <input id="sh-shop-name" type="text" value={shShopName} onChange={e => setShShopName(e.target.value)} placeholder="Fresh Market" required className="input-field" />
+            </div>
+            <div className="auth-row">
+              <div className="auth-field">
+                <label htmlFor="sh-category">Category</label>
+                <select id="sh-category" value={shCategory} onChange={e => setShCategory(e.target.value as ShopCategory)} className="input-field">
+                  {SHOP_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </div>
+              <div className="auth-field">
+                <label htmlFor="sh-zone">Zone</label>
+                <input id="sh-zone" type="text" value={shZone} onChange={e => setShZone(e.target.value)} placeholder="Zone 1" className="input-field" />
+              </div>
+            </div>
+            <div className="auth-field">
+              <label htmlFor="sh-email">Email</label>
+              <input id="sh-email" type="email" value={shEmail} onChange={e => setShEmail(e.target.value)} placeholder="you@example.com" required className="input-field" />
+            </div>
+            <div className="auth-field">
+              <label htmlFor="sh-pw">Password</label>
+              <input id="sh-pw" type="password" value={shPassword} onChange={e => setShPassword(e.target.value)} placeholder="At least 6 characters" required minLength={6} className="input-field" />
+            </div>
+            {shError && <div className="auth-error">{shError}</div>}
+            <button type="submit" className="auth-submit" disabled={shLoading}>
+              {shLoading ? <Spinner size="sm" white /> : 'Create Shop Account'}
+            </button>
+          </form>
+          <div className="auth-footer">
+            <button type="button" className="auth-link" onClick={() => setView('login')}>← Back to login</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
   // ── Main login view ──
   return (
     <div className="login-page">
@@ -304,6 +391,13 @@ export default function Login() {
               <div>
                 <div className="auth-role-label">Become a Driver</div>
                 <div className="auth-role-sub">Earn extra income on your routes</div>
+              </div>
+            </button>
+            <button type="button" className="auth-role-btn" onClick={() => setView('signup-shop')}>
+              <span className="auth-role-icon">🏪</span>
+              <div>
+                <div className="auth-role-label">List Your Shop</div>
+                <div className="auth-role-sub">Sell groceries, food & more on MotoRush</div>
               </div>
             </button>
           </div>

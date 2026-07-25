@@ -2,7 +2,7 @@
 // MotoRush — TypeScript types matching DB schema
 // =============================================
 
-export type UserRole = 'customer' | 'driver' | 'admin';
+export type UserRole = 'customer' | 'driver' | 'admin' | 'shop';
 export type ProfileType = 'regular' | 'student' | 'worker';
 export type UserStatus = 'active' | 'pending' | 'suspended' | 'rejected';
 

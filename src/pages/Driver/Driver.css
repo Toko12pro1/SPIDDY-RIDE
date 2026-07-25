@@ -1,6 +1,18 @@
 @import '../../styles/tokens.css';
 
-/* ── Layout ── */
+/* ── Layout ──
+   .driver is the outer wrapper (Driver.tsx). It holds the dashboard plus the
+   chat/logout rows, so the width constraint lives here to keep everything
+   aligned on larger screens. .driver-app is the dashboard inside it. */
+.driver {
+  width: 100%;
+  min-height: 100vh;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+}
+.driver > .driver-app { flex: 1; }
+
 .driver-app {
   min-height: 100vh;
   background: var(--bg);
@@ -266,7 +278,21 @@
 .driver-client-chat-row { padding: 0 var(--space-4); margin-top: var(--space-2); }
 .pending-logout { margin-top: var(--space-5); }
 
-/* ── Responsive ── */
-@media (min-width: 768px) {
-  .driver-app { max-width: 640px; margin: 0 auto; }
+/* ── Responsive ──
+   Phones: full-width fluid. Tablet/desktop: a centered, framed column so the
+   mobile-first layout doesn't sprawl across wide screens. */
+@media (min-width: 720px) {
+  .driver {
+    max-width: 640px;
+    margin: 0 auto;
+    box-shadow: var(--shadow-xl);
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+  }
+  .driver-app { min-height: 0; }
+}
+
+/* Very small phones: keep the offer accept/skip buttons usable. */
+@media (max-width: 340px) {
+  .offer-actions { grid-template-columns: 1fr; }
 }

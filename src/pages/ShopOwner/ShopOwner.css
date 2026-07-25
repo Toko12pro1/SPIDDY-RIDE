@@ -1,0 +1,94 @@
+@import '../../styles/tokens.css';
+
+/* ── Layout ── */
+.shop-owner {
+  width: 100%;
+  min-height: 100vh;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+}
+
+.shop-owner-loading {
+  align-items: center;
+  justify-content: center;
+}
+
+/* ── Header ── */
+.shop-owner-header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: var(--space-4) var(--space-5);
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+}
+.shop-owner-header-row { display: flex; align-items: center; gap: var(--space-3); }
+.shop-owner-info { flex: 1; min-width: 0; }
+.shop-owner-name { font-size: var(--text-base); font-weight: var(--weight-bold); color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shop-owner-meta { display: flex; align-items: center; gap: var(--space-2); margin-top: 2px; font-size: var(--text-xs); color: var(--text-muted); }
+
+/* ── Tabs ── */
+.shop-owner-tabs { margin: var(--space-4) var(--space-4) 0; }
+
+.shop-owner-content { padding: 0 var(--space-4) var(--space-6); flex: 1; }
+.shop-owner-loading-inline { display: flex; justify-content: center; padding: var(--space-12) 0; }
+
+.shop-section-title { font-size: var(--text-sm); font-weight: var(--weight-bold); color: var(--text-primary); margin-bottom: var(--space-4); }
+
+/* ── Orders ── */
+.shop-order-list { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-4); }
+.shop-order-card { padding: var(--space-4); }
+.shop-order-card-muted { opacity: 0.65; }
+.shop-order-card-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-2); }
+.shop-order-total { font-weight: var(--weight-bold); color: var(--text-primary); }
+.shop-order-customer { font-size: var(--text-sm); color: var(--text-secondary); margin-bottom: var(--space-2); }
+.shop-order-items { display: flex; flex-direction: column; gap: 2px; margin-bottom: var(--space-2); }
+.shop-order-item { display: flex; justify-content: space-between; font-size: var(--text-sm); color: var(--text-muted); }
+.shop-order-address { font-size: var(--text-xs); color: var(--text-muted); margin-bottom: var(--space-3); }
+.shop-order-actions { display: flex; gap: var(--space-2); }
+
+.shop-order-history { margin-top: var(--space-6); }
+.shop-order-history summary { cursor: pointer; font-size: var(--text-sm); font-weight: var(--weight-semibold); color: var(--text-secondary); padding: var(--space-2) 0; }
+
+/* ── Products ── */
+.shop-add-product { padding: var(--space-5); margin-top: var(--space-4); margin-bottom: var(--space-5); }
+.shop-product-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-3); }
+.shop-product-card { padding: var(--space-4); text-align: center; }
+.shop-product-unavailable { opacity: 0.5; }
+.shop-product-emoji { font-size: 32px; margin-bottom: var(--space-2); }
+.shop-product-name { font-weight: var(--weight-semibold); font-size: var(--text-sm); color: var(--text-primary); }
+.shop-product-category { font-size: var(--text-xs); color: var(--text-muted); margin-bottom: var(--space-2); }
+.shop-product-price {
+  background: none; border: none; cursor: pointer; font-weight: var(--weight-bold);
+  color: var(--primary); font-size: var(--text-sm); margin-bottom: var(--space-3); padding: 0;
+}
+.shop-product-edit-price { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-3); }
+.shop-product-actions { display: flex; flex-direction: column; gap: var(--space-2); }
+
+/* ── Settings ── */
+.shop-settings-form { padding: var(--space-5); margin-top: var(--space-4); }
+
+/* ── Pending / Suspended state ── */
+.shop-owner-pending { align-items: center; justify-content: center; display: flex; min-height: 100vh; }
+.shop-owner-pending .pending-card {
+  padding: var(--space-8) var(--space-6);
+  margin: var(--space-6) var(--space-4);
+  text-align: center;
+  max-width: 400px;
+}
+.shop-owner-pending .pending-icon { font-size: 48px; margin-bottom: var(--space-4); }
+.shop-owner-pending .pending-logout { margin-top: var(--space-5); }
+
+.shop-owner-logout-row { padding: var(--space-4); display: flex; justify-content: flex-end; }
+
+/* ── Responsive ── */
+@media (min-width: 720px) {
+  .shop-owner {
+    max-width: 640px;
+    margin: 0 auto;
+    box-shadow: var(--shadow-xl);
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+  }
+}

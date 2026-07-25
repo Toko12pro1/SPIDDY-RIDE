@@ -1,5 +1,5 @@
 import { supabase } from '../lib/supabase';
-import { ProfileType, UserRole } from '../types/database.types';
+import { ProfileType, ShopCategory, UserRole } from '../types/database.types';
 
 export type SignUpCustomerPayload = {
   email: string;
@@ -67,6 +67,39 @@ export async function signUpDriver(payload: SignUpDriverPayload) {
     if (payload.plateNumber) {
       await supabase.from('drivers').update({ plate_number: payload.plateNumber }).eq('id', data.user.id);
     }
+  }
+
+  return { error: null, user: data.user };
+}
+
+export type SignUpShopPayload = {
+  email: string;
+  password: string;
+  ownerName: string;
+  phone?: string;
+  shopName: string;
+  category: ShopCategory;
+  zone?: string;
+};
+
+export async function signUpShop(payload: SignUpShopPayload) {
+  const { data, error } = await supabase.auth.signUp({
+    email: payload.email,
+    password: payload.password,
+    options: {
+      data: {
+        name: payload.ownerName,
+        role: 'shop' as UserRole,
+        shop_name: payload.shopName,
+        shop_category: payload.category,
+        shop_zone: payload.zone || 'Zone 1',
+      },
+    },
+  });
+  if (error) return { error: error.message, user: null };
+
+  if (payload.phone && data.user) {
+    await supabase.from('profiles').update({ phone: payload.phone }).eq('id', data.user.id);
   }
 
   return { error: null, user: data.user };

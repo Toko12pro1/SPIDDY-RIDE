@@ -1,10 +1,11 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { Profile, ProfileRow, DriverRow, mapProfile, mapDriver, DriverRecord } from '../types/database.types';
+import { Profile, ProfileRow, DriverRow, ShopRow, Shop, mapProfile, mapDriver, mapShop, DriverRecord } from '../types/database.types';
 
 type ProfileContextType = {
   profile: Profile | null;
   driverRecord: DriverRecord | null;
+  shopRecord: Shop | null;
   loading: boolean;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -15,6 +16,7 @@ const ProfileContext = createContext<ProfileContextType | undefined>(undefined);
 export const ProfileProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [driverRecord, setDriverRecord] = useState<DriverRecord | null>(null);
+  const [shopRecord, setShopRecord] = useState<Shop | null>(null);
   const [loading, setLoading] = useState(true);
 
   async function loadProfile(userId: string) {
@@ -27,6 +29,7 @@ export const ProfileProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (error || !data) {
       setProfile(null);
       setDriverRecord(null);
+      setShopRecord(null);
       return;
     }
 
@@ -40,6 +43,15 @@ export const ProfileProvider: React.FC<{ children: React.ReactNode }> = ({ child
         .eq('id', userId)
         .single();
       if (dr) setDriverRecord(mapDriver(dr as DriverRow));
+    }
+
+    if (p.role === 'shop') {
+      const { data: sr } = await supabase
+        .from('shops')
+        .select('*')
+        .eq('owner_id', userId)
+        .maybeSingle();
+      if (sr) setShopRecord(mapShop(sr as ShopRow));
     }
   }
 
@@ -81,10 +93,11 @@ export const ProfileProvider: React.FC<{ children: React.ReactNode }> = ({ child
     await supabase.auth.signOut();
     setProfile(null);
     setDriverRecord(null);
+    setShopRecord(null);
   };
 
   return (
-    <ProfileContext.Provider value={{ profile, driverRecord, loading, logout, refreshProfile }}>
+    <ProfileContext.Provider value={{ profile, driverRecord, shopRecord, loading, logout, refreshProfile }}>
       {children}
     </ProfileContext.Provider>
   );

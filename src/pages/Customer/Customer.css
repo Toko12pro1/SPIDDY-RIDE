@@ -7,8 +7,10 @@
   min-height: 100vh;
   background: var(--bg);
   padding-bottom: var(--bottom-nav-height);
+  width: 100%;
   max-width: 480px;
   margin: 0 auto;
+  position: relative;
 }
 
 /* ── Top Header ── */
@@ -276,7 +278,22 @@
 .qa-color-2 { background: var(--warning-dim); }
 .qa-color-3 { background: var(--info-dim); }
 
+/* ── Responsive ──
+   Phones: full-width fluid. Tablet/desktop: a centered, framed mobile column
+   so the layout stays usable instead of stretching across the screen. */
 @media (min-width: 640px) {
-  .customer-app { box-shadow: var(--shadow-xl); }
-  .quick-actions { grid-template-columns: repeat(4, 1fr); }
+  .customer-app {
+    box-shadow: var(--shadow-xl);
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+  }
+  .bottom-nav {
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+  }
+}
+
+/* Very small phones: avoid cramped 4-up quick actions. */
+@media (max-width: 340px) {
+  .quick-actions { grid-template-columns: repeat(2, 1fr); }
 }
