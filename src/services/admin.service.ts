@@ -120,6 +120,14 @@ export async function getAllOrders(status?: string) {
   return { error: null, orders: data as OrderRow[] };
 }
 
+/** Short-lived signed URL to view a delivery pickup-proof photo (dispute resolution). */
+export async function getDeliveryProofUrl(path: string) {
+  const { data, error } = await supabase.storage
+    .from('delivery-proofs')
+    .createSignedUrl(path, 3600);
+  return { error: error?.message ?? null, url: data?.signedUrl ?? null };
+}
+
 // =============================================
 // PRICING
 // =============================================

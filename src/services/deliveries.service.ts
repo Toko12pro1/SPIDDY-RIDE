@@ -8,6 +8,7 @@ export type ClaimableOrder = {
   total: number;
   deliveryFee: number;
   deliveryAddress: string;
+  notes?: string;
   createdAt: string;
   items: OrderItem[];
 };
@@ -20,6 +21,7 @@ function mapClaimableOrder(row: any): ClaimableOrder {
     total: row.total,
     deliveryFee: row.delivery_fee,
     deliveryAddress: row.delivery_address,
+    notes: row.notes ?? undefined,
     createdAt: row.created_at,
     items: (row.order_items ?? []).map((i: any) => ({
       id: i.id, orderId: i.order_id, productId: i.product_id, shopId: i.shop_id,
@@ -68,6 +70,7 @@ export type DriverOrder = {
   notes?: string;
   createdAt: string;
   pickupPhotoUrl?: string;
+  readyPhotoUrl?: string;
   items: OrderItem[];
   customerName?: string;
   customerPhone?: string;
@@ -86,6 +89,7 @@ function mapDriverOrder(row: any): DriverOrder {
     notes: row.notes ?? undefined,
     createdAt: row.created_at,
     pickupPhotoUrl: row.pickup_photo_url ?? undefined,
+    readyPhotoUrl: row.ready_photo_url ?? undefined,
     items: (row.order_items ?? []).map((i: any) => ({
       id: i.id, orderId: i.order_id, productId: i.product_id, shopId: i.shop_id,
       name: i.name, price: i.price, quantity: i.quantity,

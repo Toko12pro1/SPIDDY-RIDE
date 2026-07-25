@@ -45,8 +45,11 @@
 .shop-order-customer { font-size: var(--text-sm); color: var(--text-secondary); margin-bottom: var(--space-2); }
 .shop-order-items { display: flex; flex-direction: column; gap: 2px; margin-bottom: var(--space-2); }
 .shop-order-item { display: flex; justify-content: space-between; font-size: var(--text-sm); color: var(--text-muted); }
+.shop-order-notes { font-size: var(--text-xs); color: var(--warning-dark); background: var(--warning-dim); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); margin-bottom: var(--space-2); }
 .shop-order-address { font-size: var(--text-xs); color: var(--text-muted); margin-bottom: var(--space-3); }
 .shop-order-proof { font-size: var(--text-xs); color: var(--accent-dark); font-weight: var(--weight-semibold); margin-bottom: var(--space-3); }
+.shop-order-ready-gate { margin-bottom: var(--space-3); }
+.shop-order-photo-btn { display: flex; align-items: center; justify-content: center; cursor: pointer; width: 100%; }
 .shop-order-actions { display: flex; gap: var(--space-2); }
 
 .shop-order-history { margin-top: var(--space-6); }

@@ -44,6 +44,14 @@ export default function DriverDeliveries({
           ))}
         </div>
 
+        {activeOrder.readyPhotoUrl && (
+          <div className="delivery-shop-proof">✓ Shop photographed the handoff</div>
+        )}
+
+        {activeOrder.notes && (
+          <div className="delivery-notes">📝 {activeOrder.notes}</div>
+        )}
+
         <button type="button" className="btn btn-secondary btn-sm delivery-map-btn" onClick={() => onShowMap(activeOrder.deliveryAddress)}>
           🗺 {activeOrder.deliveryAddress}
         </button>

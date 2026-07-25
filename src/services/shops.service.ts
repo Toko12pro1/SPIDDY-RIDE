@@ -22,6 +22,7 @@ function mapOrder(row: OrderRow & { shops?: { name: string } }, items?: OrderIte
     completedAt: row.completed_at ?? undefined,
     items,
     pickupPhotoUrl: row.pickup_photo_url ?? undefined,
+    readyPhotoUrl: row.ready_photo_url ?? undefined,
     deliveryCode: row.delivery_code,
     verificationMethod: row.verification_method ?? undefined,
     shopName: row.shops?.name,

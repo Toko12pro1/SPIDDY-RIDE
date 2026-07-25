@@ -7,7 +7,7 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { Spinner } from '../../components/ui/Spinner';
 import {
   getShopProducts, addProduct, updateProduct, deleteProduct,
-  getShopOrders, updateShopOrderStatus, subscribeToShopOrders, updateShop,
+  getShopOrders, updateShopOrderStatus, subscribeToShopOrders, updateShop, uploadReadyProof,
   ShopOrder,
 } from '../../services/shopOwner.service';
 import { Product, ShopCategory, OrderRow } from '../../types/database.types';
@@ -31,6 +31,7 @@ export default function ShopOwner() {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [savingShop, setSavingShop] = useState(false);
+  const [uploadingReadyId, setUploadingReadyId] = useState<string | null>(null);
 
   // Add product form
   const [pName, setPName] = useState('');
@@ -86,6 +87,14 @@ export default function ShopOwner() {
     await updateShopOrderStatus(order.id, step.next);
     await loadOrders(shopId);
     setBusyId(null);
+  };
+
+  const handleReadyPhoto = async (order: ShopOrder, file: File) => {
+    if (!shopId) return;
+    setUploadingReadyId(order.id);
+    await uploadReadyProof(order.id, file);
+    await loadOrders(shopId);
+    setUploadingReadyId(null);
   };
 
   const cancelOrder = async (order: ShopOrder) => {
@@ -234,12 +243,34 @@ export default function ShopOwner() {
                             </div>
                           ))}
                         </div>
+                        {o.notes && (
+                          <div className="shop-order-notes">📝 {o.notes}</div>
+                        )}
                         <div className="shop-order-address">📍 {o.deliveryAddress}</div>
                         {o.pickupPhotoUrl && (
                           <div className="shop-order-proof">✓ Driver confirmed pickup with a photo</div>
                         )}
+                        {o.status === 'preparing' && (
+                          <div className="shop-order-ready-gate">
+                            {!o.readyPhotoUrl ? (
+                              <label className="btn btn-secondary btn-sm shop-order-photo-btn">
+                                {uploadingReadyId === o.id ? <Spinner size="sm" /> : '📷 Photograph handoff'}
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  capture="environment"
+                                  hidden
+                                  disabled={uploadingReadyId === o.id}
+                                  onChange={e => { const f = e.target.files?.[0]; if (f) handleReadyPhoto(o, f); }}
+                                />
+                              </label>
+                            ) : (
+                              <div className="shop-order-proof">✓ Handoff photographed</div>
+                            )}
+                          </div>
+                        )}
                         <div className="shop-order-actions">
-                          {step && (
+                          {step && (o.status !== 'preparing' || o.readyPhotoUrl) && (
                             <button
                               type="button"
                               className="btn btn-primary btn-sm"

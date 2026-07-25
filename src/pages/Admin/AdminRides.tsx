@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { getAllRides, getAllOrders } from '../../services/admin.service';
+import { getAllRides, getAllOrders, getDeliveryProofUrl } from '../../services/admin.service';
 import { StatusBadge } from '../../components/ui/Badge';
 import { Spinner } from '../../components/ui/Spinner';
 import { EmptyState } from '../../components/ui/EmptyState';
@@ -21,6 +21,21 @@ export default function AdminRides() {
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('all');
   const [selected, setSelected] = useState<any | null>(null);
+  const [proofUrl, setProofUrl] = useState<string | null>(null);
+  const [readyProofUrl, setReadyProofUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (mode === 'orders' && selected?.pickup_photo_url) {
+      getDeliveryProofUrl(selected.pickup_photo_url).then(({ url }) => setProofUrl(url));
+    } else {
+      setProofUrl(null);
+    }
+    if (mode === 'orders' && selected?.ready_photo_url) {
+      getDeliveryProofUrl(selected.ready_photo_url).then(({ url }) => setReadyProofUrl(url));
+    } else {
+      setReadyProofUrl(null);
+    }
+  }, [selected, mode]);
 
   async function load() {
     setLoading(true);
@@ -136,9 +151,44 @@ export default function AdminRides() {
                     <div className="detail-row"><span className="detail-row-label">Total</span><span className="detail-row-val">{selected.total?.toLocaleString()} CFA</span></div>
                     <div className="detail-row"><span className="detail-row-label">Payment</span><span className="detail-row-val">{selected.payment_method}</span></div>
                     <div className="detail-row"><span className="detail-row-label">Address</span><span className="detail-row-val">{selected.delivery_address}</span></div>
+                    {selected.notes && (
+                      <div className="detail-row"><span className="detail-row-label">Notes</span><span className="detail-row-val">{selected.notes}</span></div>
+                    )}
                   </>
                 )}
               </div>
+
+              {mode === 'orders' && ['ready', 'assigned', 'in_delivery', 'completed'].includes(selected.status) && (
+                <div className="detail-section">
+                  <div className="detail-section-title">Delivery Verification</div>
+                  <div className="detail-row">
+                    <span className="detail-row-label">Delivery code</span>
+                    <span className="detail-row-val">{selected.delivery_code}</span>
+                  </div>
+                  {selected.verification_method && (
+                    <div className="detail-row">
+                      <span className="detail-row-label">Verified via</span>
+                      <span className="detail-row-val">{selected.verification_method === 'qr' ? 'QR scan' : '4-digit code'}</span>
+                    </div>
+                  )}
+                  <div className="detail-row">
+                    <span className="detail-row-label">Shop handoff photo</span>
+                    <span className="detail-row-val">
+                      {readyProofUrl ? (
+                        <a href={readyProofUrl} target="_blank" rel="noreferrer">View photo →</a>
+                      ) : selected.ready_photo_url ? 'Loading…' : 'Not uploaded'}
+                    </span>
+                  </div>
+                  <div className="detail-row">
+                    <span className="detail-row-label">Driver pickup photo</span>
+                    <span className="detail-row-val">
+                      {proofUrl ? (
+                        <a href={proofUrl} target="_blank" rel="noreferrer">View photo →</a>
+                      ) : selected.pickup_photo_url ? 'Loading…' : 'Not uploaded'}
+                    </span>
+                  </div>
+                </div>
+              )}
 
               <div className="detail-section">
                 <div className="detail-section-title">Progress</div>

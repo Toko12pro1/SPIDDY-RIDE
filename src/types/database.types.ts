@@ -140,6 +140,7 @@ export type Order = {
   completedAt?: string;
   items?: OrderItem[];
   pickupPhotoUrl?: string;
+  readyPhotoUrl?: string;
   deliveryCode: string;
   verificationMethod?: 'code' | 'qr';
   shopName?: string;
@@ -288,6 +289,7 @@ export type OrderRow = {
   created_at: string;
   completed_at: string | null;
   pickup_photo_url: string | null;
+  ready_photo_url: string | null;
   delivery_code: string;
   verification_method: 'code' | 'qr' | null;
 };

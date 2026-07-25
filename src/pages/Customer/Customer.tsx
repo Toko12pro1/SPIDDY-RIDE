@@ -10,7 +10,7 @@ import { ChatModal } from '../../components/chat/ChatModal';
 import { useProfile } from '../../contexts/ProfileContext';
 import { createRide, updateRideStatus, subscribeToRide, getCustomerRides } from '../../services/rides.service';
 import {
-  getCustomerOrders, subscribeToOrder, getDeliveryProofUrl, confirmOrderDeliveryByQr,
+  getCustomerOrders, subscribeToOrder, getDeliveryProofUrl, confirmOrderDeliveryByQr, updateOrderStatus,
 } from '../../services/shops.service';
 import { getOrCreateSupportConversation, getOrCreateRideConversation } from '../../services/messaging.service';
 import { Ride, Order } from '../../types/database.types';
@@ -171,6 +171,13 @@ export default function Customer() {
     setActiveRide(null);
   }
 
+  async function cancelOrder() {
+    if (!activeOrder) return;
+    await updateOrderStatus(activeOrder.id, 'cancelled');
+    orderChannelRef.current?.unsubscribe();
+    setActiveOrder(null);
+  }
+
   async function openSupportChat() {
     if (!profile) return;
     const { conversation } = await getOrCreateSupportConversation(profile.id);
@@ -292,6 +299,12 @@ export default function Customer() {
                   </div>
                 </div>
 
+                {activeOrder.readyPhotoUrl && (
+                  <div className="order-proof-row order-proof-row-text">
+                    <span className="order-proof-label">✓ Shop photographed your order at handoff</span>
+                  </div>
+                )}
+
                 {proofUrl && (
                   <div className="order-proof-row">
                     <img src={proofUrl} alt="Driver's photo of your items at pickup" className="order-proof-thumb" />
@@ -313,6 +326,12 @@ export default function Customer() {
                   </button>
                 )}
                 {qrError && <div className="auth-error">{qrError}</div>}
+
+                {activeOrder.status === 'pending' && (
+                  <div className="active-ride-actions">
+                    <button type="button" className="btn btn-danger btn-sm" onClick={cancelOrder}>Cancel Order</button>
+                  </div>
+                )}
               </div>
             )}
 

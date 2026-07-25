@@ -71,6 +71,7 @@ export type ShopOrder = {
   customerName?: string;
   customerPhone?: string;
   pickupPhotoUrl?: string;
+  readyPhotoUrl?: string;
 };
 
 function mapShopOrder(row: any): ShopOrder {
@@ -92,6 +93,7 @@ function mapShopOrder(row: any): ShopOrder {
     customerName: row.profiles?.name,
     customerPhone: row.profiles?.phone ?? undefined,
     pickupPhotoUrl: row.pickup_photo_url ?? undefined,
+    readyPhotoUrl: row.ready_photo_url ?? undefined,
   };
 }
 
@@ -103,6 +105,19 @@ export async function getDeliveryProofUrl(path: string) {
     .from(DELIVERY_PROOFS_BUCKET)
     .createSignedUrl(path, 3600);
   return { error: error?.message ?? null, url: data?.signedUrl ?? null };
+}
+
+/** Shop's own photo of what it's handing over, taken when marking an order 'ready'. */
+export async function uploadReadyProof(orderId: string, file: File) {
+  const ext = file.name.split('.').pop() || 'jpg';
+  const path = `${orderId}/ready.${ext}`;
+  const { data, error } = await supabase.storage
+    .from(DELIVERY_PROOFS_BUCKET)
+    .upload(path, file, { upsert: true });
+  if (error) return { error: error.message, path: null };
+
+  await supabase.from('orders').update({ ready_photo_url: data.path }).eq('id', orderId);
+  return { error: null, path: data.path };
 }
 
 export async function getShopOrders(shopId: string) {

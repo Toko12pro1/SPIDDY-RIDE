@@ -13,6 +13,8 @@
 .delivery-items { display: flex; flex-direction: column; gap: 2px; margin-bottom: var(--space-3); }
 .delivery-item-row { font-size: var(--text-sm); color: var(--text-secondary); }
 
+.delivery-notes { font-size: var(--text-xs); color: var(--warning-dark); background: var(--warning-dim); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); margin-bottom: var(--space-3); }
+.delivery-shop-proof { font-size: var(--text-xs); color: var(--accent-dark); font-weight: var(--weight-semibold); margin-bottom: var(--space-2); }
 .delivery-map-btn { width: 100%; justify-content: flex-start; margin-bottom: var(--space-4); }
 
 .delivery-step { border-top: 1px solid var(--border); padding-top: var(--space-4); }
