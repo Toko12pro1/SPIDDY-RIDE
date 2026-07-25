@@ -66,6 +66,8 @@
 }
 
 .online-toggle-row { display: flex; align-items: center; justify-content: space-between; }
+
+.driver-mode-tabs { margin: 0 var(--space-4) var(--space-4); }
 .online-toggle-label { font-size: var(--text-base); font-weight: var(--weight-bold); color: var(--text-primary); }
 .online-toggle-sub { font-size: var(--text-xs); color: var(--text-muted); margin-top: 2px; }
 

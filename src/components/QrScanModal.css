@@ -1,0 +1,46 @@
+@import '../styles/tokens.css';
+
+.qr-scan-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15,23,42,0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: var(--z-modal);
+  padding: var(--space-4);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+.qr-scan-modal {
+  width: 100%;
+  max-width: 420px;
+  background: var(--surface);
+  border-radius: var(--radius-2xl);
+  overflow: hidden;
+  box-shadow: var(--shadow-xl);
+}
+.qr-scan-modal header {
+  padding: var(--space-3) var(--space-5);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+}
+.qr-scan-video-wrap {
+  position: relative;
+  aspect-ratio: 1;
+  background: var(--slate-900);
+  overflow: hidden;
+}
+.qr-scan-video { width: 100%; height: 100%; object-fit: cover; }
+.qr-scan-frame {
+  position: absolute;
+  inset: 15%;
+  border: 3px solid var(--primary-light);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 0 0 999px rgba(0,0,0,0.35);
+  pointer-events: none;
+}
+.qr-scan-error { margin: var(--space-4) var(--space-5) 0; }
+.qr-scan-hint { text-align: center; font-size: var(--text-sm); color: var(--text-muted); padding: var(--space-4) var(--space-5); }

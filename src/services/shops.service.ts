@@ -5,7 +5,7 @@ import {
   mapShop, mapProduct,
 } from '../types/database.types';
 
-function mapOrder(row: OrderRow, items?: OrderItem[]): Order {
+function mapOrder(row: OrderRow & { shops?: { name: string } }, items?: OrderItem[]): Order {
   return {
     id: row.id,
     customerId: row.customer_id,
@@ -21,6 +21,10 @@ function mapOrder(row: OrderRow, items?: OrderItem[]): Order {
     createdAt: row.created_at,
     completedAt: row.completed_at ?? undefined,
     items,
+    pickupPhotoUrl: row.pickup_photo_url ?? undefined,
+    deliveryCode: row.delivery_code,
+    verificationMethod: row.verification_method ?? undefined,
+    shopName: row.shops?.name,
   };
 }
 
@@ -111,11 +115,11 @@ export async function createOrder(payload: {
 export async function getCustomerOrders(customerId: string) {
   const { data, error } = await supabase
     .from('orders')
-    .select('*, order_items(*)')
+    .select('*, order_items(*), shops(name)')
     .eq('customer_id', customerId)
     .order('created_at', { ascending: false });
-  if (error) return { error: error.message, orders: [] };
-  return { error: null, orders: data as Order[] };
+  if (error) return { error: error.message, orders: [] as Order[] };
+  return { error: null, orders: (data ?? []).map((row: any) => mapOrder(row, row.order_items)) };
 }
 
 export async function updateOrderStatus(orderId: string, status: OrderStatus) {
@@ -134,4 +138,21 @@ export function subscribeToOrder(orderId: string, onUpdate: (order: Order) => vo
       (payload) => onUpdate(mapOrder(payload.new as OrderRow))
     )
     .subscribe();
+}
+
+const DELIVERY_PROOFS_BUCKET = 'delivery-proofs';
+
+/** Short-lived signed URL to view the driver's pickup-proof photo. */
+export async function getDeliveryProofUrl(path: string) {
+  const { data, error } = await supabase.storage
+    .from(DELIVERY_PROOFS_BUCKET)
+    .createSignedUrl(path, 3600);
+  return { error: error?.message ?? null, url: data?.signedUrl ?? null };
+}
+
+/** Customer scanned the driver's QR — confirm it's the assigned driver. */
+export async function confirmOrderDeliveryByQr(orderId: string, scannedDriverId: string) {
+  const { data, error } = await supabase.rpc('verify_delivery_qr', { p_order_id: orderId, p_scanned_driver_id: scannedDriverId });
+  if (error) return { error: error.message, verified: false };
+  return { error: null, verified: !!data };
 }

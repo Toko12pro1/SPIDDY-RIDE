@@ -106,6 +106,12 @@ export type Ride = {
   createdAt: string;
   startedAt?: string;
   completedAt?: string;
+  pickupLat?: number;
+  pickupLng?: number;
+  dropoffLat?: number;
+  dropoffLng?: number;
+  passengerCount: number;
+  hasLuggage: boolean;
 };
 
 export type OrderStatus =
@@ -133,6 +139,10 @@ export type Order = {
   createdAt: string;
   completedAt?: string;
   items?: OrderItem[];
+  pickupPhotoUrl?: string;
+  deliveryCode: string;
+  verificationMethod?: 'code' | 'qr';
+  shopName?: string;
 };
 
 export type OrderItem = {
@@ -255,6 +265,12 @@ export type RideRow = {
   created_at: string;
   started_at: string | null;
   completed_at: string | null;
+  pickup_lat: number | null;
+  pickup_lng: number | null;
+  dropoff_lat: number | null;
+  dropoff_lng: number | null;
+  passenger_count: number;
+  has_luggage: boolean;
 };
 
 export type OrderRow = {
@@ -271,6 +287,9 @@ export type OrderRow = {
   penalties: number;
   created_at: string;
   completed_at: string | null;
+  pickup_photo_url: string | null;
+  delivery_code: string;
+  verification_method: 'code' | 'qr' | null;
 };
 
 // =============================================

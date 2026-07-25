@@ -235,6 +235,9 @@ export default function ShopOwner() {
                           ))}
                         </div>
                         <div className="shop-order-address">📍 {o.deliveryAddress}</div>
+                        {o.pickupPhotoUrl && (
+                          <div className="shop-order-proof">✓ Driver confirmed pickup with a photo</div>
+                        )}
                         <div className="shop-order-actions">
                           {step && (
                             <button

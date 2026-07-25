@@ -70,6 +70,7 @@ export type ShopOrder = {
   items: OrderItem[];
   customerName?: string;
   customerPhone?: string;
+  pickupPhotoUrl?: string;
 };
 
 function mapShopOrder(row: any): ShopOrder {
@@ -90,7 +91,18 @@ function mapShopOrder(row: any): ShopOrder {
     })),
     customerName: row.profiles?.name,
     customerPhone: row.profiles?.phone ?? undefined,
+    pickupPhotoUrl: row.pickup_photo_url ?? undefined,
   };
+}
+
+const DELIVERY_PROOFS_BUCKET = 'delivery-proofs';
+
+/** Short-lived signed URL to view the driver's pickup-proof photo. */
+export async function getDeliveryProofUrl(path: string) {
+  const { data, error } = await supabase.storage
+    .from(DELIVERY_PROOFS_BUCKET)
+    .createSignedUrl(path, 3600);
+  return { error: error?.message ?? null, url: data?.signedUrl ?? null };
 }
 
 export async function getShopOrders(shopId: string) {

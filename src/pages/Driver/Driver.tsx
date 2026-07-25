@@ -5,6 +5,7 @@ import './Driver.css';
 import { Offer, Job } from '../../models/driverModel';
 import DriverDashboard from './DriverDashboard';
 import MapModal from '../../components/MapModal';
+import DriverQrModal from '../../components/DriverQrModal';
 import { ChatModal } from '../../components/chat/ChatModal';
 import {
   setOnlineStatus,
@@ -17,10 +18,23 @@ import {
   assignDriverToRide,
   updateRideStatus,
 } from '../../services/rides.service';
+import {
+  getClaimableOrders,
+  claimOrder,
+  getDriverActiveOrder,
+  advanceOrderStatus,
+  uploadPickupProof,
+  confirmDeliveryByCode,
+  subscribeToDriverOrder,
+  ClaimableOrder,
+  DriverOrder,
+} from '../../services/deliveries.service';
 import { getOrCreateRideConversation } from '../../services/messaging.service';
 import { DriverDocuments } from './DriverDocuments';
 import { Ride } from '../../types/database.types';
 import { canonicalZone } from '../../constants/zones';
+
+type DriverMode = 'rides' | 'deliveries';
 
 export default function Driver() {
   const { profile, driverRecord, logout } = useProfile();
@@ -42,7 +56,57 @@ export default function Driver() {
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const statusSubRef = useRef<ReturnType<typeof subscribeToDriverStatus> | null>(null);
 
+  // Deliveries
+  const [mode, setMode] = useState<DriverMode>('rides');
+  const [claimableOrders, setClaimableOrders] = useState<ClaimableOrder[]>([]);
+  const [activeOrder, setActiveOrder] = useState<DriverOrder | null>(null);
+  const [claimingOrderId, setClaimingOrderId] = useState<string | null>(null);
+  const [uploadingProof, setUploadingProof] = useState(false);
+  const [confirmingPickup, setConfirmingPickup] = useState(false);
+  const [confirmingCode, setConfirmingCode] = useState(false);
+  const [codeError, setCodeError] = useState('');
+  const [qrModalVisible, setQrModalVisible] = useState(false);
+  const orderPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const orderSubRef = useRef<ReturnType<typeof subscribeToDriverOrder> | null>(null);
+
   const approved = driverRecord?.approved ?? false;
+
+  // Watch the active order for completion — covers BOTH verification paths:
+  // the driver's own code entry, and the customer completing it independently
+  // by scanning the driver's QR from their side. Earnings/clearing happen
+  // here, once, regardless of which path actually completed the order.
+  useEffect(() => {
+    if (!activeOrder || !profile) return;
+    orderSubRef.current = subscribeToDriverOrder(activeOrder.id, (row) => {
+      if (row.status === 'completed') {
+        recordEarnings(profile.id, row.delivery_fee);
+        setActiveOrder(null);
+      }
+    });
+    return () => { orderSubRef.current?.unsubscribe(); };
+  }, [activeOrder?.id, profile]);
+
+  // Restore any in-flight claimed order on mount/reload
+  useEffect(() => {
+    if (!profile) return;
+    getDriverActiveOrder(profile.id).then(({ order }) => { if (order) setActiveOrder(order); });
+  }, [profile]);
+
+  // Poll claimable orders when online (regardless of active tab, so the badge count stays live)
+  useEffect(() => {
+    if (!online || !profile) {
+      if (orderPollRef.current) clearInterval(orderPollRef.current);
+      return;
+    }
+    async function poll() {
+      if (activeOrder) return;
+      const { orders } = await getClaimableOrders(currentZone);
+      setClaimableOrders(orders);
+    }
+    poll();
+    orderPollRef.current = setInterval(poll, 5000);
+    return () => { if (orderPollRef.current) clearInterval(orderPollRef.current); };
+  }, [online, currentZone, activeOrder, profile]);
 
   // Subscribe to driver record changes (live earnings)
   useEffect(() => {
@@ -124,6 +188,53 @@ export default function Driver() {
 
   const rejectOffer = (id: string) => setOffers(p => p.filter(x => x.id !== id));
 
+  const handleClaimOrder = async (orderId: string) => {
+    if (!profile) return;
+    setClaimingOrderId(orderId);
+    const { error, claimed } = await claimOrder(orderId, profile.id);
+    setClaimingOrderId(null);
+    if (!claimed) {
+      setClaimableOrders(p => p.filter(o => o.id !== orderId));
+      return;
+    }
+    if (error) return;
+    setClaimableOrders([]);
+    const { order } = await getDriverActiveOrder(profile.id);
+    if (order) setActiveOrder(order);
+  };
+
+  const handleUploadProof = async (file: File) => {
+    if (!activeOrder) return;
+    setUploadingProof(true);
+    const { error } = await uploadPickupProof(activeOrder.id, file);
+    setUploadingProof(false);
+    if (error) return;
+    setActiveOrder(o => o ? { ...o, pickupPhotoUrl: `${activeOrder.id}/pickup.jpg` } : o);
+  };
+
+  const handleConfirmPickup = async () => {
+    if (!activeOrder) return;
+    setConfirmingPickup(true);
+    await advanceOrderStatus(activeOrder.id, 'in_delivery');
+    setConfirmingPickup(false);
+    setActiveOrder(o => o ? { ...o, status: 'in_delivery' } : o);
+  };
+
+  const handleSubmitCode = async (code: string) => {
+    if (!activeOrder || !profile) return;
+    setCodeError('');
+    setConfirmingCode(true);
+    const { error, verified } = await confirmDeliveryByCode(activeOrder.id, code);
+    setConfirmingCode(false);
+    if (error) { setCodeError(error); return; }
+    if (!verified) { setCodeError('Incorrect code — ask the recipient to double-check.'); return; }
+    // Completion itself (earnings + clearing) is handled by the realtime
+    // subscription above once the row flips to 'completed' — shared with
+    // the QR path so it only fires once regardless of which path wins.
+  };
+
+  const handleOpenMyQr = () => setQrModalVisible(true);
+
   const handleShowMap = (location: string) => {
     setMapLocation(location);
     setMapVisible(true);
@@ -182,6 +293,20 @@ export default function Driver() {
         pickupCountdown={pickupCountdown}
         onShowMap={handleShowMap}
         earnings={earnings}
+        mode={mode}
+        onModeChange={setMode}
+        claimableOrders={claimableOrders}
+        activeOrder={activeOrder}
+        claimingOrderId={claimingOrderId}
+        onClaimOrder={handleClaimOrder}
+        onUploadProof={handleUploadProof}
+        uploadingProof={uploadingProof}
+        onConfirmPickup={handleConfirmPickup}
+        confirmingPickup={confirmingPickup}
+        onSubmitCode={handleSubmitCode}
+        confirmingCode={confirmingCode}
+        codeError={codeError}
+        onOpenMyQr={handleOpenMyQr}
       />
 
       {activeJob && activeCustomerId && (
@@ -197,6 +322,15 @@ export default function Driver() {
       </div>
 
       <MapModal visible={mapVisible} locationName={mapLocation} onClose={() => setMapVisible(false)} />
+
+      {profile && (
+        <DriverQrModal
+          visible={qrModalVisible}
+          driverId={profile.id}
+          driverName={profile.name}
+          onClose={() => setQrModalVisible(false)}
+        />
+      )}
 
       {chatId && profile && (
         <ChatModal

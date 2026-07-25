@@ -2,14 +2,18 @@ import React, { useState, useEffect, useRef } from 'react';
 import { navigate } from '../../router';
 import './Customer.css';
 import MapModal from '../../components/MapModal';
+import QrScanModal from '../../components/QrScanModal';
 import { Avatar } from '../../components/ui/Avatar';
 import { Spinner } from '../../components/ui/Spinner';
 import { Clock } from '../../components/ui/Clock';
 import { ChatModal } from '../../components/chat/ChatModal';
 import { useProfile } from '../../contexts/ProfileContext';
 import { createRide, updateRideStatus, subscribeToRide, getCustomerRides } from '../../services/rides.service';
+import {
+  getCustomerOrders, subscribeToOrder, getDeliveryProofUrl, confirmOrderDeliveryByQr,
+} from '../../services/shops.service';
 import { getOrCreateSupportConversation, getOrCreateRideConversation } from '../../services/messaging.service';
-import { Ride } from '../../types/database.types';
+import { Ride, Order } from '../../types/database.types';
 import { ZONES } from '../../constants/zones';
 
 type RideMode = 'normal' | 'cheap';
@@ -17,11 +21,18 @@ type NavTab = 'home' | 'rides' | 'shops' | 'wallet' | 'profile';
 const BASE_FARE = 500;
 const FARE_PER_KM = 50;
 
-function estimateFare(mode: RideMode, profileType: string): number {
+function estimateFare(mode: RideMode, profileType: string, passengerCount: number, hasLuggage: boolean): number {
   const km = 4 + Math.random() * 8;
   const base = mode === 'cheap' ? (BASE_FARE + km * FARE_PER_KM) * 0.7 : BASE_FARE + km * FARE_PER_KM;
   const disc = profileType === 'student' ? 0.15 : profileType === 'worker' ? 0.10 : 0;
-  return Math.round(base * (1 - disc));
+  const luggageSurcharge = hasLuggage ? 300 : 0;
+  const passengerSurcharge = 150 * Math.max(0, passengerCount - 2);
+  return Math.round(base * (1 - disc)) + luggageSurcharge + passengerSurcharge;
+}
+
+/** A moto can't carry more than 2 passengers or a bag alongside the cheap-ride queue. */
+function cheapModeAllowed(passengerCount: number, hasLuggage: boolean) {
+  return passengerCount <= 2 && !hasLuggage;
 }
 
 function rideStatusLabel(s: string) {
@@ -34,6 +45,18 @@ function rideStatusLabel(s: string) {
   return m[s] ?? s;
 }
 
+function orderStatusLabel(s: string) {
+  const m: Record<string, string> = {
+    pending: 'Order placed…', accepted: 'Shop accepted your order',
+    preparing: 'Shop is preparing your order', ready: 'Ready — waiting for a driver',
+    assigned: 'Driver picked up your order', in_delivery: 'Driver is on the way',
+    completed: 'Delivered ✓', cancelled: 'Order cancelled',
+  };
+  return m[s] ?? s;
+}
+
+type RidesSubTab = 'rides' | 'orders';
+
 export default function Customer() {
   const { profile, logout } = useProfile();
   const [tab, setTab] = useState<NavTab>('home');
@@ -41,6 +64,8 @@ export default function Customer() {
   const [pickup, setPickup] = useState('');
   const [dropoff, setDropoff] = useState('');
   const [zone, setZone] = useState(ZONES[0]);
+  const [passengerCount, setPassengerCount] = useState(1);
+  const [hasLuggage, setHasLuggage] = useState(false);
   const [showRideModal, setShowRideModal] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const [mapLocation, setMapLocation] = useState<string | null>(null);
@@ -51,6 +76,16 @@ export default function Customer() {
   const [recentRides, setRecentRides] = useState<Ride[]>([]);
   const [chat, setChat] = useState<{ id: string; title: string; subtitle?: string } | null>(null);
   const channelRef = useRef<ReturnType<typeof subscribeToRide> | null>(null);
+
+  // Orders
+  const [recentOrders, setRecentOrders] = useState<Order[]>([]);
+  const [activeOrder, setActiveOrder] = useState<Order | null>(null);
+  const [ridesSubTab, setRidesSubTab] = useState<RidesSubTab>('rides');
+  const [proofUrl, setProofUrl] = useState<string | null>(null);
+  const [qrScanVisible, setQrScanVisible] = useState(false);
+  const [confirmingQr, setConfirmingQr] = useState(false);
+  const [qrError, setQrError] = useState('');
+  const orderChannelRef = useRef<ReturnType<typeof subscribeToOrder> | null>(null);
 
   const discount = profile?.discount ?? 0;
   const walletDisplay = `${(profile?.walletBalance ?? 0).toLocaleString()} CFA`;
@@ -70,8 +105,43 @@ export default function Customer() {
         });
       }
     });
-    return () => { channelRef.current?.unsubscribe(); };
+    getCustomerOrders(profile.id).then(({ orders }) => {
+      setRecentOrders(orders.slice(0, 5));
+      const ongoing = orders.find(o => !['completed', 'cancelled'].includes(o.status));
+      if (ongoing) {
+        setActiveOrder(ongoing);
+        orderChannelRef.current = subscribeToOrder(ongoing.id, updated => {
+          setActiveOrder(prev => prev ? { ...updated, shopName: prev.shopName } : updated);
+          if (['completed', 'cancelled'].includes(updated.status)) orderChannelRef.current?.unsubscribe();
+        });
+      }
+    });
+    return () => { channelRef.current?.unsubscribe(); orderChannelRef.current?.unsubscribe(); };
   }, [profile]);
+
+  // A moto can't carry luggage or >2 passengers — fall back out of Cheap mode automatically
+  useEffect(() => {
+    if (mode === 'cheap' && !cheapModeAllowed(passengerCount, hasLuggage)) setMode('normal');
+  }, [passengerCount, hasLuggage, mode]);
+
+  // Fetch a fresh signed URL whenever the pickup photo becomes available
+  useEffect(() => {
+    if (!activeOrder?.pickupPhotoUrl) { setProofUrl(null); return; }
+    getDeliveryProofUrl(activeOrder.pickupPhotoUrl).then(({ url }) => setProofUrl(url));
+  }, [activeOrder?.pickupPhotoUrl]);
+
+  async function handleScanDriverQr(text: string) {
+    setQrScanVisible(false);
+    if (!activeOrder) return;
+    const match = /^MOTORUSH-DRIVER:(.+)$/.exec(text.trim());
+    if (!match) { setQrError('Not a MotoRush driver QR code.'); return; }
+    setConfirmingQr(true);
+    const { error, verified } = await confirmOrderDeliveryByQr(activeOrder.id, match[1]);
+    setConfirmingQr(false);
+    if (error) { setQrError(error); return; }
+    if (!verified) { setQrError("That QR doesn't match your assigned driver."); return; }
+    setQrError('');
+  }
 
   const handleLogout = async () => { await logout(); navigate('/login'); };
 
@@ -79,11 +149,14 @@ export default function Customer() {
     if (!profile) return;
     if (!pickup.trim() || !dropoff.trim()) { setRideError('Enter pickup and dropoff.'); return; }
     setRideError(''); setRequesting(true);
-    const fare = estimateFare(mode, profile.profileType);
-    const { error, ride } = await createRide({ customerId: profile.id, type: mode, pickupLocation: pickup.trim(), dropoffLocation: dropoff.trim(), zone, fare });
+    const fare = estimateFare(mode, profile.profileType, passengerCount, hasLuggage);
+    const { error, ride } = await createRide({
+      customerId: profile.id, type: mode, pickupLocation: pickup.trim(), dropoffLocation: dropoff.trim(), zone, fare,
+      passengerCount, hasLuggage,
+    });
     setRequesting(false);
     if (error || !ride) { setRideError(error ?? 'Failed to request ride.'); return; }
-    setActiveRide(ride); setShowRideModal(false); setPickup(''); setDropoff('');
+    setActiveRide(ride); setShowRideModal(false); setPickup(''); setDropoff(''); setPassengerCount(1); setHasLuggage(false);
     channelRef.current?.unsubscribe();
     channelRef.current = subscribeToRide(ride.id, updated => {
       setActiveRide(updated);
@@ -197,6 +270,52 @@ export default function Customer() {
               </div>
             )}
 
+            {/* Active Order */}
+            {activeOrder && !['completed', 'cancelled'].includes(activeOrder.status) && (
+              <div className="active-ride-card">
+                <div className="active-ride-header">
+                  <div className="active-ride-status-label">{orderStatusLabel(activeOrder.status)}</div>
+                  <span className="status-dot online pulse" />
+                </div>
+                <div className="active-ride-body">
+                  <div className="active-ride-location">
+                    <span className="active-ride-loc-dot pickup-dot" />
+                    <span>{activeOrder.shopName ?? 'Shop'}</span>
+                  </div>
+                  <div className="active-ride-loc-line" />
+                  <div className="active-ride-location">
+                    <span className="active-ride-loc-dot dropoff-dot" />
+                    <span>{activeOrder.deliveryAddress}</span>
+                  </div>
+                  <div className="active-ride-fare">
+                    <span className="active-ride-fare-amount">{activeOrder.total.toLocaleString()} CFA</span>
+                  </div>
+                </div>
+
+                {proofUrl && (
+                  <div className="order-proof-row">
+                    <img src={proofUrl} alt="Driver's photo of your items at pickup" className="order-proof-thumb" />
+                    <span className="order-proof-label">✓ Driver confirmed pickup from shop</span>
+                  </div>
+                )}
+
+                {['assigned', 'in_delivery'].includes(activeOrder.status) && (
+                  <div className="order-delivery-code">
+                    <div className="order-delivery-code-label">Give this code to your driver:</div>
+                    <div className="order-delivery-code-value">{activeOrder.deliveryCode}</div>
+                    <div className="order-delivery-code-hint">If someone else is collecting for you, just share this code with them.</div>
+                  </div>
+                )}
+
+                {activeOrder.status === 'in_delivery' && (
+                  <button type="button" className="btn btn-secondary btn-full order-qr-btn" onClick={() => { setQrError(''); setQrScanVisible(true); }} disabled={confirmingQr}>
+                    {confirmingQr ? <Spinner size="sm" /> : '▦ Or scan driver\'s QR to confirm'}
+                  </button>
+                )}
+                {qrError && <div className="auth-error">{qrError}</div>}
+              </div>
+            )}
+
             {/* Search Hero */}
             {!activeRide && (
               <div className="search-hero">
@@ -279,19 +398,38 @@ export default function Customer() {
 
         {tab === 'rides' && (
           <div>
-            <h2 className="tab-section-title">Your Rides</h2>
-            {recentRides.length === 0 ? (
-              <div className="loading-center">No rides yet</div>
-            ) : recentRides.map(r => (
-              <div key={r.id} className="recent-ride">
-                <span style={{ fontSize: 20 }}>🏍️</span>
-                <div className="recent-ride-info">
-                  <div className="recent-ride-route">{r.pickupLocation} → {r.dropoffLocation}</div>
-                  <div className="recent-ride-date">{new Date(r.createdAt).toLocaleDateString('fr-CM')} · {r.status}</div>
+            <div className="auth-tabs rides-sub-tabs">
+              <button type="button" className={`auth-tab ${ridesSubTab === 'rides' ? 'active' : ''}`} onClick={() => setRidesSubTab('rides')}>Rides</button>
+              <button type="button" className={`auth-tab ${ridesSubTab === 'orders' ? 'active' : ''}`} onClick={() => setRidesSubTab('orders')}>Orders</button>
+            </div>
+
+            {ridesSubTab === 'rides' ? (
+              recentRides.length === 0 ? (
+                <div className="loading-center">No rides yet</div>
+              ) : recentRides.map(r => (
+                <div key={r.id} className="recent-ride">
+                  <span style={{ fontSize: 20 }}>🏍️</span>
+                  <div className="recent-ride-info">
+                    <div className="recent-ride-route">{r.pickupLocation} → {r.dropoffLocation}</div>
+                    <div className="recent-ride-date">{new Date(r.createdAt).toLocaleDateString('fr-CM')} · {r.status}</div>
+                  </div>
+                  <div className="recent-ride-fare">{r.fare.toLocaleString()} CFA</div>
                 </div>
-                <div className="recent-ride-fare">{r.fare.toLocaleString()} CFA</div>
-              </div>
-            ))}
+              ))
+            ) : (
+              recentOrders.length === 0 ? (
+                <div className="loading-center">No orders yet</div>
+              ) : recentOrders.map(o => (
+                <div key={o.id} className="recent-ride">
+                  <span style={{ fontSize: 20 }}>🛒</span>
+                  <div className="recent-ride-info">
+                    <div className="recent-ride-route">{o.shopName ?? 'Shop'}</div>
+                    <div className="recent-ride-date">{new Date(o.createdAt).toLocaleDateString('fr-CM')} · {o.status}</div>
+                  </div>
+                  <div className="recent-ride-fare">{o.total.toLocaleString()} CFA</div>
+                </div>
+              ))
+            )}
           </div>
         )}
 
@@ -391,10 +529,35 @@ export default function Customer() {
               </select>
             </div>
 
+            <div className="auth-row">
+              <div className="auth-field">
+                <label>Passengers</label>
+                <div className="passenger-stepper">
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => setPassengerCount(p => Math.max(1, p - 1))} disabled={passengerCount <= 1}>−</button>
+                  <span className="passenger-stepper-count">{passengerCount}</span>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => setPassengerCount(p => Math.min(6, p + 1))} disabled={passengerCount >= 6}>+</button>
+                </div>
+              </div>
+              <div className="auth-field">
+                <label htmlFor="luggage-toggle">Luggage</label>
+                <button
+                  id="luggage-toggle"
+                  type="button"
+                  className={`luggage-toggle-btn ${hasLuggage ? 'active' : ''}`}
+                  onClick={() => setHasLuggage(v => !v)}
+                >
+                  🧳 {hasLuggage ? 'Yes' : 'No'}
+                </button>
+              </div>
+            </div>
+            {!cheapModeAllowed(passengerCount, hasLuggage) && (
+              <p className="ride-capacity-note">Cheap (bike) rides aren't available with luggage or more than 2 passengers — switched to Normal.</p>
+            )}
+
             <div className="fare-preview">
               <span className="fare-preview-label">Estimated fare</span>
               <span className="fare-preview-amount">
-                {estimateFare(mode, profile?.profileType ?? 'regular').toLocaleString()} CFA
+                {estimateFare(mode, profile?.profileType ?? 'regular', passengerCount, hasLuggage).toLocaleString()} CFA
               </span>
             </div>
 
@@ -419,8 +582,8 @@ export default function Customer() {
             </div>
             <div className="profile-panel-body">
               {[
-                { icon: '🏍️', label: 'My Rides', action: () => { setTab('rides'); setShowProfile(false); } },
-                { icon: '🛒', label: 'Orders', action: () => { navigate('/customer/shops'); setShowProfile(false); } },
+                { icon: '🏍️', label: 'My Rides', action: () => { setTab('rides'); setRidesSubTab('rides'); setShowProfile(false); } },
+                { icon: '🛒', label: 'Orders', action: () => { setTab('rides'); setRidesSubTab('orders'); setShowProfile(false); } },
                 { icon: '💳', label: 'Wallet', action: () => { setTab('wallet'); setShowProfile(false); } },
                 { icon: '💬', label: 'Message Support', action: () => { setShowProfile(false); openSupportChat(); } },
                 { icon: '🚪', label: 'Sign Out', action: handleLogout },
@@ -436,6 +599,13 @@ export default function Customer() {
       )}
 
       <MapModal visible={mapVisible} locationName={mapLocation} onClose={() => setMapVisible(false)} />
+
+      <QrScanModal
+        visible={qrScanVisible}
+        title="Scan driver's QR"
+        onDecode={handleScanDriverQr}
+        onClose={() => setQrScanVisible(false)}
+      />
 
       {chat && profile && (
         <ChatModal

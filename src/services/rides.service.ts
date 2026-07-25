@@ -17,6 +17,12 @@ function mapRide(row: RideRow): Ride {
     createdAt: row.created_at,
     startedAt: row.started_at ?? undefined,
     completedAt: row.completed_at ?? undefined,
+    pickupLat: row.pickup_lat ?? undefined,
+    pickupLng: row.pickup_lng ?? undefined,
+    dropoffLat: row.dropoff_lat ?? undefined,
+    dropoffLng: row.dropoff_lng ?? undefined,
+    passengerCount: row.passenger_count,
+    hasLuggage: row.has_luggage,
   };
 }
 
@@ -27,6 +33,8 @@ export async function createRide(payload: {
   dropoffLocation: string;
   zone: string;
   fare: number;
+  passengerCount?: number;
+  hasLuggage?: boolean;
 }) {
   const { data, error } = await supabase
     .from('rides')
@@ -37,6 +45,8 @@ export async function createRide(payload: {
       dropoff_location: payload.dropoffLocation,
       zone: payload.zone,
       fare: payload.fare,
+      passenger_count: payload.passengerCount ?? 1,
+      has_luggage: payload.hasLuggage ?? false,
       status: payload.type === 'cheap' ? 'queued' : 'searching',
     })
     .select()
